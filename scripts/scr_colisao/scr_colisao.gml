@@ -211,6 +211,7 @@ function dir_ventoinha(_c)
         case "U": return [0, -1];
         case "u": return [0, -1];
         case "n": return [0, 1];
+        case "N": return [0, 1];
         case "R": return [1, 0];
         case "r": return [1, 0];
         case "Y": return [-1, 0];
@@ -377,4 +378,36 @@ function tem_visao(_ax, _ay, _bx, _by)
         }
     }
     return true;
+}
+
+// ===== vento das ventoinhas =====
+// Cada tile do mapa de vento guarda TODAS as correntes que passam por ele (ex.: "uy" no cruzamento de um
+// poço que puxa para baixo com um corredor que puxa para a direita). As forças se somam, então quem chega
+// no cruzamento continua o caminho em vez de travar no canto.
+//   U sopra p/ cima | n puxa p/ cima (ventoinha no teto) | u puxa p/ baixo (ventoinha no chão) | N sopra p/ baixo
+//   R sopra p/ direita | y puxa p/ direita | Y sopra p/ esquerda | r puxa p/ esquerda
+function vento_em(_o)
+{
+    if (!global.luz_ligada) return "";        // sem energia a ventoinha para
+    var wi = floor((_o.x + _o.w / 2) / TL);
+    var wj = floor((_o.y + _o.h / 2) / TL);
+    if (wi < 0 || wi >= GW || wj < 0 || wj >= GH) return "";
+    return global.mapa_vento[wj][wi];
+}
+
+// empurra _o (rato, chave...) com o vento do tile onde está o meio dele
+function aplica_vento(_o)
+{
+    var s = vento_em(_o);
+    for (var k = 1; k <= string_length(s); k++)
+    {
+        var c = string_char_at(s, k);
+        if (c == "U" || c == "n") { _o.velv -= 1650 * DT; if (_o.velv < -150) _o.velv = -150; }
+        else if (c == "u" || c == "N") _o.velv += 1100 * DT;
+        else if (c == "R") move_x_grade(_o, 75 * DT, solido_rato);
+        else if (c == "y") move_x_grade(_o, 95 * DT, solido_rato);
+        else if (c == "Y") move_x_grade(_o, -75 * DT, solido_rato);
+        else if (c == "r") move_x_grade(_o, -95 * DT, solido_rato);
+    }
+    return s != "";
 }

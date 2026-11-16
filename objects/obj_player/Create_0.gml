@@ -451,17 +451,8 @@ aplica_velocidade = function()
     var corte = global.tem_chave ? -85 : -110;
     if (!pulo_segurando && velv < corte) velv = corte;
 
-    // vento das ventoinhas
-    var wi = floor((x + w / 2) / TL);
-    var wj = floor((y + h / 2) / TL);
-    var wc = "";
-    if (global.luz_ligada && wi >= 0 && wi < GW && wj >= 0 && wj < GH) wc = global.mapa_vento[wj][wi];   // sem energia a ventoinha para
-    if (wc == "U" || wc == "n") { velv -= 1650 * DT; if (velv < -150) velv = -150; }
-    else if (wc == "u") velv += 1100 * DT;
-    else if (wc == "R") move_x_grade(self, 75 * DT, solido_rato);
-    else if (wc == "y") move_x_grade(self, 95 * DT, solido_rato);
-    else if (wc == "Y") move_x_grade(self, -75 * DT, solido_rato);
-    else if (wc == "r") move_x_grade(self, -95 * DT, solido_rato);
+    // vento das ventoinhas (scr_colisao: as correntes que se cruzam no tile se somam)
+    aplica_vento(self);
 
     velv = min(velv + grav * DT, max_velv);
 }

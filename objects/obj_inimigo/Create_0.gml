@@ -24,6 +24,13 @@ caca_ini = 0;                  // limites da perseguição (inclui degraus de 1 
 caca_fim = 0;
 chao = false;                  // está pisando no chão
 indo_cabo = false;             // o eletricista está indo religar um cabo
+// rota padrão: o trecho de chão onde ele começou a fase. Ele anda até bater na parede (ou chegar na beirada)
+// e volta. Se a perseguição o levar para outro lugar, ele volta para cá quando perde o rato de vista.
+rota_fileira = -1;             // fileira do chão da rota (-1 = ainda não preparada)
+rota_x = 0;                    // ponto de partida
+voltando = false;              // fora da rota, caminhando de volta
+tempo_preso = 0;               // há quanto tempo está tentando voltar sem sair do lugar
+ultimo_x = 0;
 depth = -5;
 image_speed = 0;
 
@@ -58,6 +65,30 @@ prepara_patrulha = function()
         fileira--;
     }
     atualiza_limites();
+    guarda_rota();
+}
+
+// a rota passa a ser o trecho de chão onde ele está agora
+guarda_rota = function()
+{
+    rota_fileira = floor((y + h - 1) / TL);
+    rota_x = x;
+    voltando = false;
+    tempo_preso = 0;
+    ultimo_x = x;
+}
+
+// em que "andar" está quem ocupa de _x0 a _x1 com os pés em _pe_y: a fileira logo acima do chão que está
+// embaixo dele (pulando ou em cima de uma caixa, conta o chão de baixo). Dois personagens só estão no mesmo
+// andar se essa fileira for igual.
+andar_de = function(_x0, _x1, _pe_y)
+{
+    var c0 = floor(_x0 / TL), c1 = floor((_x1 - 0.01) / TL);
+    for (var j = max(0, floor((_pe_y - 1) / TL)); j < GH; j++)
+    {
+        if (chao_inimigo(c0, j + 1) || chao_inimigo(c1, j + 1)) return j;
+    }
+    return GH;
 }
 
 // próximo passo de quem anda pela fileira _fileira: retorna quantas colunas avança (0 = não dá para passar).
@@ -190,6 +221,7 @@ atualiza = function()
     desencalha();
     if (chao) atualiza_limites();
     indo_cabo = false;
+    voltando = false;           // o ramo da patrulha liga de novo se ele estiver fora da rota
     var p = global.jogador;
     var px = p.x + p.w / 2;
     var ex = x + w / 2;
@@ -202,14 +234,16 @@ atualiza = function()
 
     var alcance = 90;
     var enxerga = false;
+    // só vê (ou fareja) o rato no MESMO andar: um andar acima ou abaixo fica fora da vista
+    var mesmo_andar = (andar_de(p.x, p.x + p.w, p.y + p.h) == andar_de(x, x + w, y + h));
     if (tipo == "C")
     {
         // o cão fareja até no barril
-        enxerga = (abs(dx) < 120 && abs(dy) < 40);
+        enxerga = (mesmo_andar && abs(dx) < 120);
     }
     else
     {
-        enxerga = (!no_escuro && !p.escondido && abs(dy) < 30 && abs(dx) < alcance && (sign(dx) == face) && tem_visao(ex, y + 6, px, p.y + p.h / 2));
+        enxerga = (!no_escuro && !p.escondido && mesmo_andar && abs(dx) < alcance && (sign(dx) == face) && tem_visao(ex, y + 6, px, p.y + p.h / 2));
     }
 
     var velocidade = 0;
@@ -278,14 +312,35 @@ atualiza = function()
             else
             {
                 reparo = 0; travado = 0;
-                velocidade = (tipo == "C") ? 55 : 42;
-                if (x <= patrulha_ini) face = 1;
-                if (x >= patrulha_fim) face = -1;
+                var _fil = floor((y + h - 1) / TL);
+                // está na rota se o trecho de chão em que ele anda agora é o mesmo do ponto de partida
+                // (vale mesmo se um portão abrir e o trecho crescer)
+                var _na_rota = (rota_fileira < 0 || (_fil == rota_fileira && rota_x >= patrulha_ini - 2 && rota_x <= patrulha_fim + 2));
+                if (_na_rota)
+                {
+                    // rota padrão: anda até a parede (ou a beirada) e volta
+                    voltando = false; tempo_preso = 0;
+                    velocidade = (tipo == "C") ? 55 : 42;
+                    if (x <= patrulha_ini) face = 1;
+                    if (x >= patrulha_fim) face = -1;
+                }
+                else
+                {
+                    // fora da rota (a perseguição o levou para longe): volta para o ponto de partida
+                    voltando = true;
+                    face = (rota_x > x) ? 1 : -1;
+                    velocidade = (tipo == "C") ? 70 : 52;
+                    if ((face > 0 && x >= caca_fim) || (face < 0 && x <= caca_ini)) velocidade = 0;
+                    if (abs(x - ultimo_x) < 0.3) tempo_preso += DT; else tempo_preso = 0;
+                    // não tem como voltar (caiu num andar de baixo, portão fechado...): a rota passa a ser aqui
+                    if (tempo_preso > 1.5) guarda_rota();
+                }
+                ultimo_x = x;
             }
         }
     }
     // perseguindo (ou indo ao cabo): pula degraus de 1 tile, como uma caixa ou um bloco
-    if (chao && velocidade != 0 && (alerta != 0 || indo_cabo) && degrau_a_frente()) { velv = -250; chao = false; }
+    if (chao && velocidade != 0 && (alerta != 0 || indo_cabo || voltando) && degrau_a_frente()) { velv = -250; chao = false; }
     velh = face * velocidade;
     var bateu = move_x_grade(self, velh * DT, solido_inimigo);
     if (!bateu && esta_na_caixa()) { x -= velh * DT; bateu = true; }
@@ -297,7 +352,7 @@ atualiza = function()
             if (global.cabos[q].roido) tem_cabo_roido = true;
         }
         if (indo_cabo) travado = 1;
-        else face = -face;
+        else if (!voltando) face = -face;      // voltando para a rota não dá meia-volta (o tempo_preso decide)
     }
     chao = false;
     if (trepando != 0) velv = 0;

@@ -243,9 +243,21 @@ passo_mundo = function()
     with (obj_poca) atualiza();
 }
 
-// um botão foi apertado: troca a cor ativa, mas só se ninguém estiver dentro do que vai fechar
+// um botão foi apertado: troca a cor ativa, mas só se ninguém estiver dentro do que vai fechar.
+// cor_pendente -2 = o botão da cor ativa foi apertado de novo: os blocos dela somem (nenhuma cor ativa).
 troca_cor_pendente = function()
 {
+    if (global.cor_pendente == -2)
+    {
+        global.cor_pendente = -1;
+        if (global.cor_ativa < 0) return;
+        global.cor_ativa = -1;
+        var _p = global.jogador;
+        faiscas(_p.x + _p.w / 2, _p.y + _p.h - 3, 10);
+        toca_som("snd_botao");
+        toca_som("snd_cor", 0.5, 0.8);
+        return;
+    }
     if (global.cor_pendente < 0 || global.cor_pendente == global.cor_ativa) return;
     var p = global.jogador;
     var ocupado = false;

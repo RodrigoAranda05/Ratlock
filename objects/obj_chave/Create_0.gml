@@ -48,14 +48,24 @@ volta = function(_destruida = false)
     mostra_aviso(_destruida ? "A chave foi destruída pelo espinho e voltou ao lugar de origem" : "A chave voltou ao lugar de origem", 2.5);
 }
 
+// vento da ventoinha no meio da chave ("" se não tem; sem energia a ventoinha para)
+vento_aqui = function()
+{
+    return vento_em(self);
+}
+
 // chamado pelo obj_game a cada quadro
 atualiza = function()
 {
     var p = global.jogador;
     espera_pega -= DT;
     if (global.teclas.solta_apertou && global.tem_chave) solta();
+    // a chave parada no lugar dela, mas dentro do vento, é levada pela corrente
+    if (estado == "home" && vento_aqui() != "") { estado = "free"; velh = 0; velv = 0; tempo_livre = 0; }
     if (estado == "free")
     {
+        // vento das ventoinhas: empurra a chave igual empurra o rato (e soma as correntes num cruzamento)
+        aplica_vento(self);
         velv = min(velv + 900 * DT, 400);
         if (move_x_grade(self, velh * DT, solido_rato)) velh = 0;
         if (move_y_grade(self, velv * DT, solido_rato, true)) { if (velv > 0) velh = 0; velv = 0; }

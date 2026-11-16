@@ -34,7 +34,7 @@ function carrega_pecas()
         nova_peca("portao", "Bloco de cor", obj_portao, 4, false, 1),
         nova_peca("piso", "Piso de cor (virou bloco de cor)", obj_portao, 4, false, 1, true),
         nova_peca("botao", "Botão", obj_botao, 8, false, 1),
-        nova_peca("ventoinha", "Ventoinha", obj_ventoinha, 7, false, 1),
+        nova_peca("ventoinha", "Ventoinha", obj_ventoinha, 8, false, 1),
         nova_peca("laser", "Laser", obj_laser, 4, false, 1),
         nova_peca("caixa", "Caixa", obj_caixa, 1, false, 1),
         nova_peca("cabo", "Cabo de energia", obj_cabo, 2, false, 1),
@@ -68,10 +68,12 @@ function indice_peca(_k)
     return -1;
 }
 
-// ventoinha: variantes 0-2 sopram (direita, cima, esquerda); 3-6 puxam (direita, cima, esquerda, baixo)
+// ventoinha: variantes 0-2 sopram (direita, cima, esquerda); 3-6 puxam (direita, cima, esquerda, baixo);
+// 7 sopra para baixo (ficou por último para não mudar o número das variantes das fases já salvas)
 function variante_ventoinha(_v)
 {
     if (_v < 3) return [_v, 0];
+    if (_v == 7) return [3, 0];
     return [_v - 3, 1];
 }
 

@@ -760,14 +760,18 @@ desenha_vento = function()
     {
         for (var i = 0; i < GW; i++)
         {
-            var c = global.mapa_vento[j][i];
-            if (c == "") continue;
-            var angulo = 0;
-            if (c == "U" || c == "n") angulo = 90;
-            else if (c == "u") angulo = 270;
-            else if (c == "r" || c == "Y") angulo = 180;
-            var puxando = (string_pos(c, "unry") > 0);
-            draw_sprite_ext(spr_vento, quadro, i * TL + 8, j * TL + 8, 1, 1, angulo, cor_rgb(puxando ? 0xffd6aa : 0xe1f2ff), 1);
+            var correntes = global.mapa_vento[j][i];
+            // cruzamento: uma seta para cada corrente que passa pelo tile
+            for (var k = 1; k <= string_length(correntes); k++)
+            {
+                var c = string_char_at(correntes, k);
+                var angulo = 0;
+                if (c == "U" || c == "n") angulo = 90;
+                else if (c == "u" || c == "N") angulo = 270;
+                else if (c == "r" || c == "Y") angulo = 180;
+                var puxando = (string_pos(c, "unry") > 0);
+                draw_sprite_ext(spr_vento, quadro, i * TL + 8, j * TL + 8, 1, 1, angulo, cor_rgb(puxando ? 0xffd6aa : 0xe1f2ff), 1);
+            }
         }
     }
 }
