@@ -1,5 +1,5 @@
 // morcego-tutorial: parado -> avistou -> voando (sai da fase e some)
-if (global.estado != "play" || global.pausa) exit;
+if (global.estado != "play" || global.pausa || cubo_girando()) exit;
 tempo += DT;
 
 // 1º quadro: desce até o primeiro bloco sólido e para com os pés em cima dele

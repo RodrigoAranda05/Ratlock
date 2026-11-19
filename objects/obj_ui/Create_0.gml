@@ -323,6 +323,11 @@ cheat_faz = function(_a)
 le_teclado = function()
 {
     if (global.estado == "lista_custom" || global.estado == "editor") return;     // o obj_criador cuida dessas telas
+    // fase-cubo: Tab abre o cubo inteiro; aberto, ele usa o teclado todo
+    if (global.estado == "play" && !global.pausa && room != rm_menu && cubo_ativo() && instance_exists(obj_player) && !transicao_saindo())
+    {
+        if (cubo_le_inspecao()) return;
+    }
     ajusta_rolagem();
     if (keyboard_check_pressed(vk_f1)) cheat_alterna();
     if (global.cheat)

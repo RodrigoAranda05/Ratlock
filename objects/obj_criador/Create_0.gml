@@ -1,7 +1,8 @@
 // ===== obj_criador: telas do criador de fases (lista de fases do jogador e editor) =====
 // Persistente, criado pelo obj_game. Só reage quando global.estado é "lista_custom" ou "editor".
-// A fase em edição fica em global.ed = {nome, grade, validada, slot}; as funções de peças, código e
-// montagem da fase estão em scr_criador. O mouse desenha a fase; o teclado cuida do resto.
+// A fase em edição fica em global.ed = {nome, grade, grades, face, validada, slot}: grades tem a grade de cada
+// face do cubo (-1 = face que não existe) e grade é a da face que está sendo editada (ed.face). As funções de
+// peças, código e montagem da fase estão em scr_criador. O mouse desenha a fase; o teclado cuida do resto.
 
 if (instance_number(obj_criador) > 1) { instance_destroy(); exit; }
 persistent = true;
@@ -36,6 +37,11 @@ grade_x = 80;
 grade_y = 75;
 paleta_x = 11;      // a paleta fica em cima, em 2 fileiras de 15 casas
 paleta_y = 19;
+// mapinha das faces do cubo (planificação em cruz), embaixo dos botões da esquerda
+faces_x = 8;
+faces_y = 182;
+faces_cel = 15;
+faces_pos = [[1, 1], [2, 1], [3, 1], [0, 1], [1, 0], [1, 2]];     // F D T E S I
 botoes = [
     {texto: "TESTAR (T)", acao: "testar"},
     {texto: "SALVAR (S)", acao: "salvar"},
@@ -68,9 +74,67 @@ pede_confirmacao = function(_acao, _texto)
 
 novo_rascunho = function()
 {
-    global.ed = {nome: "", grade: grade_nova(), validada: false, slot: -1};
+    var g = grade_nova();
+    global.ed = {nome: "", grade: g, grades: [g, -1, -1, -1, -1, -1], face: 0, validada: false, slot: -1};
     sel = indice_peca("pedra");
     var_sel = 0;
+}
+
+// abre uma fase (salva ou importada) no editor, com todas as faces
+edita_fase = function(_f, _slot)
+{
+    var gs = copia_grades(grades_da_fase(_f));
+    global.ed = {nome: _f.nome, grade: gs[0], grades: gs, face: 0, validada: true, slot: _slot};
+    sel = indice_peca("pedra");
+    var_sel = 0;
+}
+
+// rascunhos antigos (de antes das faces) ganham as faces
+garante_faces = function()
+{
+    var ed = global.ed;
+    if (!variable_struct_exists(ed, "grades")) { ed.grades = [ed.grade, -1, -1, -1, -1, -1]; ed.face = 0; }
+    ed.grades[ed.face] = ed.grade;
+}
+
+// passa a editar a face _n; uma face que ainda não existe é criada (com pedra em volta)
+troca_face = function(_n)
+{
+    garante_faces();
+    var ed = global.ed;
+    if (!is_array(ed.grades[_n]))
+    {
+        ed.grades[_n] = grade_nova();
+        ed.validada = false;
+        avisa("Face " + cubo_faces_base()[_n].nome + " criada");
+    }
+    ed.face = _n;
+    ed.grade = ed.grades[_n];
+    toca_som("snd_botao", 0.35, 1.1);
+}
+
+// tira a face _n da fase (a FRENTE não sai)
+apaga_face = function(_n)
+{
+    garante_faces();
+    var ed = global.ed;
+    if (_n == 0) { avisa("A FRENTE não pode ser apagada"); return; }
+    if (!is_array(ed.grades[_n])) return;
+    if (!pede_confirmacao("face" + string(_n), "Botão direito de novo para apagar a face " + cubo_faces_base()[_n].nome)) return;
+    ed.grades[_n] = -1;
+    ed.validada = false;
+    if (ed.face == _n) { ed.face = 0; ed.grade = ed.grades[0]; }
+    avisa("Face apagada");
+}
+
+face_sob_mouse = function()
+{
+    for (var f = 0; f < 6; f++)
+    {
+        var fx = faces_x + faces_pos[f][0] * faces_cel, fy = faces_y + faces_pos[f][1] * faces_cel;
+        if (mx >= fx && mx < fx + faces_cel && my >= fy && my < fy + faces_cel) return f;
+    }
+    return -1;
 }
 
 // slot da paleta: 0 = borracha, 1.. = peças
@@ -132,25 +196,22 @@ aplica_celula = function(_i, _j, _apaga)
     var ed = global.ed;
     var novo = (_apaga || sel < 0) ? -1 : sel * 8 + var_sel;
     if (ed.grade[_j][_i] == novo) return;
-    if (novo >= 0 && global.pecas[sel].unica)
+    garante_faces();
+    if (novo >= 0 && (global.pecas[sel].unica || global.pecas[sel].k == "duto"))
     {
-        // rato, chave e porta só existem uma vez: a anterior sai do lugar
-        for (var j = 0; j < CRIADOR_LIN; j++)
+        // rato, chave, porta e queijo só existem uma vez (em todas as faces): o anterior sai do lugar.
+        // Dutos: só um par, cada número (1 e 2) existe uma vez.
+        var duto = (global.pecas[sel].k == "duto");
+        for (var f = 0; f < 6; f++)
         {
-            for (var i = 0; i < CRIADOR_COL; i++)
+            var g = ed.grades[f];
+            if (!is_array(g)) continue;
+            for (var j = 0; j < CRIADOR_LIN; j++)
             {
-                if (ed.grade[j][i] >= 0 && floor(ed.grade[j][i] / 8) == sel) ed.grade[j][i] = -1;
-            }
-        }
-    }
-    if (novo >= 0 && global.pecas[sel].k == "duto")
-    {
-        // só um par de dutos: cada número (1 e 2) existe uma vez e o anterior sai do lugar
-        for (var j = 0; j < CRIADOR_LIN; j++)
-        {
-            for (var i = 0; i < CRIADOR_COL; i++)
-            {
-                if (ed.grade[j][i] == novo) ed.grade[j][i] = -1;
+                for (var i = 0; i < CRIADOR_COL; i++)
+                {
+                    if (duto ? (g[j][i] == novo) : (g[j][i] >= 0 && floor(g[j][i] / 8) == sel)) g[j][i] = -1;
+                }
             }
         }
     }
@@ -162,16 +223,19 @@ aplica_celula = function(_i, _j, _apaga)
 
 testar = function()
 {
+    garante_faces();
     var ed = global.ed;
-    var problema = problemas_fase(ed.grade);
+    var problema = problemas_fase(ed.grades);
     if (problema != "") { avisa(problema); return; }
-    inicia_custom({nome: ed.nome, grade: copia_grade(ed.grade)}, "teste");
+    var gs = copia_grades(ed.grades);
+    inicia_custom({nome: ed.nome, grade: gs[0], grades: gs}, "teste");
 }
 
 salvar = function()
 {
+    garante_faces();
     var ed = global.ed;
-    var problema = problemas_fase(ed.grade);
+    var problema = problemas_fase(ed.grades);
     if (problema != "") { avisa(problema); return; }
     if (!ed.validada) { avisa("Passe da fase no TESTAR para poder salvar"); return; }
     if (ed.nome == "")
@@ -181,7 +245,8 @@ salvar = function()
         keyboard_string = "";
         return;
     }
-    var copia = {nome: ed.nome, grade: copia_grade(ed.grade), validada: true, slot: ed.slot};
+    var gs = copia_grades(ed.grades);
+    var copia = {nome: ed.nome, grade: gs[0], grades: gs, validada: true, slot: ed.slot};
     if (ed.slot >= 0) global.custom_salvas[ed.slot] = copia;
     else
     {
@@ -204,8 +269,10 @@ copiar_codigo = function(_f)
 
 limpar = function()
 {
-    if (!pede_confirmacao("limpar", "Aperte X de novo para limpar tudo")) return;
+    if (!pede_confirmacao("limpar", "Aperte X de novo para limpar esta face")) return;
+    garante_faces();
     global.ed.grade = grade_nova();
+    global.ed.grades[global.ed.face] = global.ed.grade;
     global.ed.validada = false;
 }
 
@@ -298,6 +365,36 @@ desenha_lista = function()
     var sel_item = (lista_cursor < array_length(it)) ? it[lista_cursor] : undefined;
     if (sel_item != undefined && sel_item.t == "fase") desenha_dicas(262, [["Enter", "jogar"], ["E", "editar"], ["C", "copiar código"], ["Del", "apagar"], ["Esc", "voltar"]]);
     else desenha_dicas(262, [["Enter", "escolher"], ["Ctrl+V", "colar código"], ["Esc", "voltar"]]);
+}
+
+// mapinha das faces: clique abre (ou cria) a face, botão direito apaga; embaixo, para onde leva cada borda
+desenha_faces = function()
+{
+    garante_faces();
+    var ed = global.ed;
+    var base = cubo_faces_base();
+    var sob = face_sob_mouse();
+    desenha_texto("FACE: " + base[ed.face].nome, faces_x - 4, faces_y - 7, 0xffd84a, "left", 8, 72);
+    for (var f = 0; f < 6; f++)
+    {
+        var fx = faces_x + faces_pos[f][0] * faces_cel, fy = faces_y + faces_pos[f][1] * faces_cel;
+        var existe = is_array(ed.grades[f]);
+        var atual = (f == ed.face);
+        desenha_rect(fx, fy, faces_cel - 1, faces_cel - 1, atual ? 0xffd84a : ((f == sob) ? 0x8899bb : 0x0a0e15));
+        desenha_rect(fx + 1, fy + 1, faces_cel - 3, faces_cel - 3, existe ? base[f].cor : 0x1b2433);
+        var letra = string_char_at(FACES_LETRAS, f + 1);
+        desenha_texto(existe ? letra : "+", fx + faces_cel / 2 - 1, fy + faces_cel / 2, existe ? 0xffffff : 0x5b6578, "center", 8);
+    }
+    // bordas da face atual: para qual face levam e por onde se entra nela
+    var nomes_b = ["dir", "cima", "esq", "baixo"];
+    var lados = ["direita", "cima", "esquerda", "baixo"];
+    for (var b = 0; b < 4; b++)
+    {
+        var v = criador_vizinho(ed.face, b);
+        var existe = (v[0] >= 0 && is_array(ed.grades[v[0]]));
+        var txt = nomes_b[b] + ": " + (existe ? base[v[0]].nome + " (" + lados[v[1]] + ")" : "parede");
+        desenha_texto(txt, faces_x - 4, faces_y + 3 * faces_cel + 5 + b * 7, existe ? 0xc4cee0 : 0x5b6578, "left", 7, 72);
+    }
 }
 
 desenha_seta_rolagem_c = function(_x, _y, _dir)
@@ -472,7 +569,9 @@ desenha_editor = function()
         desenha_texto(botoes[n].texto, bx + 35 + round(bh * 2), by - round(bh * 2) + 13, bcor, "center", 9);
     }
 
-    desenha_texto("Clique: pôr  ·  Botão direito: apagar  ·  Roda ou Q/E: trocar peça  ·  R: cor/direção  ·  Esc: voltar", VW / 2, 262, 0x7d8798, "center", 8);
+    desenha_faces();
+
+    desenha_texto("Clique: pôr  ·  Botão direito: apagar  ·  Roda ou Q/E: trocar peça  ·  R: cor/direção  ·  1-6: face  ·  Esc: voltar", VW / 2, 262, 0x7d8798, "center", 8);
 
     // digitando o nome
     if (nomeando)

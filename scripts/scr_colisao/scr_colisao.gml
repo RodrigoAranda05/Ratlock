@@ -317,11 +317,16 @@ function tile_sobreposto(_o, _s)
 
 function move_x_grade(_o, _d, _s)
 {
+    var antes = _o.x;
     _o.x += _d;
     var h = tile_sobreposto(_o, _s);
     if (h != undefined)
     {
-        _o.x = (_d > 0) ? h[0] * TL - _o.w : (h[0] + 1) * TL;
+        var alvo = (_d > 0) ? h[0] * TL - _o.w : (h[0] + 1) * TL;
+        // a parede tem que estar à frente: se já estava dentro dela, fica onde estava (nunca é jogado para o
+        // outro lado de um bloco)
+        if ((_d > 0 && alvo < antes - 0.01) || (_d < 0 && alvo > antes + 0.01) || _d == 0) alvo = antes;
+        _o.x = alvo;
         return true;
     }
     return false;
@@ -331,11 +336,16 @@ function move_x_grade(_o, _d, _s)
 function move_y_grade(_o, _d, _s, _plat = false)
 {
     var antes = _o.y + _o.h;
+    var y_antes = _o.y;
     _o.y += _d;
     var h = tile_sobreposto(_o, _s);
     if (h != undefined)
     {
-        _o.y = (_d > 0) ? h[1] * TL - _o.h : (h[1] + 1) * TL;
+        var alvo = (_d > 0) ? h[1] * TL - _o.h : (h[1] + 1) * TL;
+        // o chão/teto tem que estar à frente: se já estava dentro do bloco, fica onde estava (antes, caindo com a
+        // cabeça enfiada no teto, o rato era posto EM CIMA do teto)
+        if ((_d > 0 && alvo < y_antes - 0.01) || (_d < 0 && alvo > y_antes + 0.01) || _d == 0) alvo = y_antes;
+        _o.y = alvo;
         return true;
     }
     if (_plat && _d > 0)

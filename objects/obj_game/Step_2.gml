@@ -3,7 +3,11 @@ global.tempo_jogo += DT;
 global.piscada = max(0, global.piscada - DT);
 global.aviso_tempo -= DT;
 
-if (global.estado == "play" && !global.pausa && instance_exists(global.jogador) && !transicao_saindo())
+if (global.estado == "play" && !global.pausa && cubo_girando())
+{
+    cubo_passo_giro();          // fase-cubo: o cubo está girando, o mundo espera
+}
+else if (global.estado == "play" && !global.pausa && instance_exists(global.jogador) && !transicao_saindo())
 {
     passo_fase();
     if (!global.cheat) global.stats.tempo += DT;

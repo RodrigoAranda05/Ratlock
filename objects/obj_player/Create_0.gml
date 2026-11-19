@@ -43,6 +43,7 @@ tempo_correndo = 0;     // há quanto tempo está correndo no chão (a derrapada
 derrapando = false;     // freando no chão depois de correr (som + poeira)
 tempo_rastro = 0;       // intervalo entre os grãozinhos de poeira atrás dos pés
 ultimo_passo = -1;      // último quadro da animação de andar que tocou passo
+tempo_impulso = 0;      // fase-cubo: impulso ao entrar por baixo de uma face (o corte do pulo não vale enquanto dura)
 esc_x = 1;              // esticar/achatar o desenho (volta sozinho para 1)
 esc_y = 1;
 tempo_baixo_plat = 0;   // há quanto tempo segura S em cima de uma plataforma
@@ -58,6 +59,8 @@ queda_max = 0;
 
 // Variaveis de input
 tecla_dir = false;
+livre_x = x;                    // último lugar em que o rato estava livre (sem parede nem caixa em volta)
+livre_y = y;
 tecla_esq = false;
 pulo_apertou = false;           // apertou agora (pressionado)
 pulo_segurando = false;      // segurando o pulo (controla a altura)
@@ -162,7 +165,9 @@ empurra_caixas = function()
     for (var q = 0; q < array_length(global.caixas); q++)
     {
         var b = global.caixas[q];
-        if (!retangulos_batem(self, b) || y + h <= b.y + 2) continue;
+        // só empurra quem está de lado de verdade: com os pés na altura de cima da caixa (pulando ao lado dela)
+        // não empurra; quem resolve é o caixas_apoio (sobe em cima ou para de lado)
+        if (!retangulos_batem(self, b) || y + h <= b.y + 6) continue;
         var d = (x + w / 2 < b.x + b.w / 2) ? 1 : -1;
         var quanto = (d > 0) ? x + w - b.x : b.x + b.w - x;
         if (b.move(d * quanto, 0))
@@ -180,8 +185,37 @@ caixas_apoio = function()
     {
         var b = global.caixas[q];
         if (!retangulos_batem(self, b)) continue;
-        if (velv >= 0 && y + h - b.y <= 10) { y = b.y - h; velv = 0; chao = true; }
-        else if (velv < 0) { y = b.y + b.h; velv = 0; }
+        // sai da caixa pelo lado em que entrou menos (antes, subindo do lado dela, o rato era jogado para
+        // baixo da caixa, dentro do chão)
+        var em_cima = y + h - b.y;              // quanto os pés entraram pelo topo
+        var em_baixo = b.y + b.h - y;           // quanto a cabeça entrou por baixo
+        var pela_esq = x + w - b.x;             // quanto entrou pela esquerda da caixa
+        var pela_dir = b.x + b.w - x;
+        var lado = min(pela_esq, pela_dir);
+        if (velv >= 0 && em_cima <= 10)
+        {
+            // sobe na caixa só se couber em cima dela (caixa embaixo de um teto baixo: não sobe, fica do lado)
+            var _y0b = y;
+            y = b.y - h;
+            if (tile_sobreposto(self, solido_rato) == undefined) { velv = 0; chao = true; }
+            else y = _y0b;
+        }
+        else if (velv < 0 && em_baixo <= 8 && em_baixo < lado)
+        {
+            // cabeçada na caixa por baixo: só se não der para sair pelo lado
+            var _y0 = y;
+            y = b.y + b.h;
+            if (tile_sobreposto(self, solido_rato) != undefined) y = _y0;
+            else velv = 0;
+        }
+        if (retangulos_batem(self, b))
+        {
+            // ainda dentro: sai pelo lado em que o rato está (o meio dele em relação ao meio da caixa), nunca
+            // atravessando a caixa para o outro lado
+            var dx = (x + w / 2 < b.x + b.w / 2) ? -pela_esq : pela_dir;
+            move_x_grade(self, dx, solido_rato);
+            velh = 0;
+        }
     }
 }
 
@@ -449,7 +483,8 @@ aplica_velocidade = function()
     }
     // soltar o botão corta o pulo (altura variável)
     var corte = global.tem_chave ? -85 : -110;
-    if (!pulo_segurando && velv < corte) velv = corte;
+    tempo_impulso -= DT;
+    if (!pulo_segurando && velv < corte && tempo_impulso <= 0) velv = corte;
 
     // vento das ventoinhas (scr_colisao: as correntes que se cruzam no tile se somam)
     aplica_vento(self);
@@ -461,6 +496,7 @@ movimento = function()
 {
     var _estava_no_chao = chao;
     var _vel_antes = velv;
+    var _x0 = x, _y0 = y;
     if (move_x_grade(self, velh * DT, solido_rato)) velh = 0;
     empurra_caixas();
     chao = false;
@@ -470,6 +506,20 @@ movimento = function()
         velv = 0;
     }
     caixas_apoio();
+    // rede de segurança: se mesmo assim o rato ficou dentro de uma caixa ou de uma parede (caixa embaixo de teto
+    // baixo, entre duas caixas...), ele volta para o último lugar livre em vez de ser jogado para outro lugar
+    var _preso = (tile_sobreposto(self, solido_rato) != undefined);
+    for (var q = 0; q < array_length(global.caixas) && !_preso; q++)
+    {
+        var bq = global.caixas[q];
+        if (x < bq.x + bq.w - 0.5 && x + w > bq.x + 0.5 && y < bq.y + bq.h - 0.5 && y + h > bq.y + 0.5) _preso = true;
+    }
+    if (_preso)
+    {
+        x = livre_x; y = livre_y; velh = 0;
+        if (velv < 0) velv = 0;
+    }
+    else { livre_x = x; livre_y = y; }
     if (chao && !_estava_no_chao && _vel_antes > 110) toca_som("snd_pouso", clamp(_vel_antes / 400, 0.3, 0.8));
     if (chao && !_estava_no_chao && _vel_antes > 110) poeira(x + w / 2, y + h, 0, 3 + min(5, floor(_vel_antes / 90)));   // pouso
     if (chao && !_estava_no_chao && _vel_antes > 110) { var _f = clamp(_vel_antes / 400, 0.3, 1); esc_x = 1 + 0.28 * _f; esc_y = 1 - 0.24 * _f; }   // achata ao cair

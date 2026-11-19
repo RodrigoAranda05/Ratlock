@@ -49,6 +49,8 @@ ajusta_tela = function()
     view_wport[0] = ww;
     view_hport[0] = wh;
     surface_resize(application_surface, ww, wh);
+    // fase-cubo: a câmera mostra só a face atual, no meio da janela (scr_cubo)
+    if (cubo_ativo()) cubo_camera(ww, wh);
     // GUI cobrindo a janela inteira a partir do canto (0,0). Com display_set_gui_size o GameMaker
     // encaixava a GUI na proporção da surface e ela ficava deslocada (faixa sem véu na esquerda).
     display_set_gui_maximise(1, 1, 0, 0);
@@ -213,6 +215,7 @@ passo_fase = function()
 {
     var p = global.jogador;
     if (p.morto) return;
+    if (cubo_ativo()) cubo_passo();         // fase-cubo: o rato (e a chave) passam de uma face para outra
     p.verifica_dutos();
     with (obj_inimigo) atualiza();
     passo_mundo();

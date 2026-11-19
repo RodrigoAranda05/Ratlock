@@ -11,7 +11,7 @@ estado = "home";        // home = no lugar, carried = na boca, free = solta no c
 na_agua = false;        // dentro da poça (respinga só ao entrar)
 tempo_livre = 0;        // há quanto tempo está solta (volta sozinha depois de 12 s)
 espera_pega = 0;        // depois de soltar, demora um pouco para poder pegar de novo
-depth = -1;
+depth = -3;              // na frente das caixas
 
 // o rato larga ou lança a chave (G; com S apertado ela cai quase parada)
 solta = function()
@@ -78,6 +78,21 @@ atualiza = function()
         na_agua = (_ag != -1);
         if (toca_espinho()) { faiscas(x + 3, y + 3, 18); volta(true); return; }
         if (tempo_livre > 12 || y > GH * TL) volta();
+    }
+    // a chave nunca fica dentro de uma caixa (caixa empurrada ou caída em cima dela, ou a chave caindo
+    // na caixa): sobe e fica em cima da caixa, onde o rato alcança
+    if (estado != "carried")
+    {
+        for (var q = 0; q < array_length(global.caixas); q++)
+        {
+            var cx = global.caixas[q];
+            if (!instance_exists(cx) || !retangulos_batem(self, cx)) continue;
+            y = cx.y - h;
+            if (velv > 0) velv = 0;
+            velh = 0;
+            tempo_livre = 0;                    // em cima da caixa ela espera (não volta sozinha para dentro dela)
+            if (estado == "home") estado = "free";
+        }
     }
     if (estado != "carried" && espera_pega <= 0 && p.escalando == 0 && point_distance(x + 3, y + 3, p.x + p.w / 2, p.y + p.h / 2) < 12)
     {

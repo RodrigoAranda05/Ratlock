@@ -31,3 +31,6 @@ global.cor_ativa = -1; global.cor_pendente = -1; global.alarme = false; global.l
 global.particulas = []; global.relogio_laser = 0; global.energia = true;
 
 monta_fase();
+
+// fase-cubo: começa na face onde está o rato e centraliza a câmera nela
+if (cubo_ativo()) { cubo_inicia(); ajusta_tela(); }

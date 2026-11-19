@@ -236,6 +236,8 @@ atualiza = function()
     var enxerga = false;
     // só vê (ou fareja) o rato no MESMO andar: um andar acima ou abaixo fica fora da vista
     var mesmo_andar = (andar_de(p.x, p.x + p.w, p.y + p.h) == andar_de(x, x + w, y + h));
+    // fase-cubo: só enxerga quem está na mesma face
+    if (mesmo_andar && cubo_ativo()) mesmo_andar = (cubo_face_em(ex, y + h / 2) == cubo_face_em(px, p.y + p.h / 2));
     if (tipo == "C")
     {
         // o cão fareja até no barril

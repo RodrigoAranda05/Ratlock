@@ -1,7 +1,10 @@
 // ===== criador de fases =====
 // A fase criada é uma grade CRIADOR_COL x CRIADOR_LIN. Cada célula guarda -1 (vazia) ou um "código de peça":
 //     código = índice da peça * 8 + variante        (variante = cor, direção, número do duto...)
-// Para jogar, constroi_fase_custom() cria as instâncias na rm_custom, no canto do tile (igual a uma room normal).
+// Uma fase pode ter até 6 faces de cubo (FRENTE, DIREITA, TRÁS, ESQUERDA, SUPERIOR, INFERIOR), como as fases do
+// jogo: fase.grades[0..5] guarda a grade de cada face (-1 = face que não existe) e fase.grade é a da FRENTE.
+// Para jogar, constroi_fase_custom() cria as instâncias na rm_custom (room de cubo, 74x30 tiles), cada face no seu
+// encaixe, mais um obj_cubo com as faces que existem.
 // Para compartilhar, a grade vira um texto (codifica_fase) que o outro jogador cola no menu (decodifica_fase).
 //
 // REGRA: só dá para salvar ou compartilhar uma fase que o próprio criador já ZEROU no modo teste.
@@ -232,15 +235,73 @@ function copia_grade(_g)
     return c;
 }
 
+// ----- faces do cubo -----
+#macro FACES_LETRAS "FDTESI"
+
+// as 6 grades da fase (fases antigas só têm a grade da FRENTE)
+function grades_da_fase(_f)
+{
+    if (variable_struct_exists(_f, "grades") && is_array(_f.grades)) return _f.grades;
+    return [_f.grade, -1, -1, -1, -1, -1];
+}
+
+function copia_grades(_gs)
+{
+    var c = [];
+    for (var k = 0; k < 6; k++) array_push(c, is_array(_gs[k]) ? copia_grade(_gs[k]) : -1);
+    return c;
+}
+
+function letras_faces(_gs)
+{
+    var s = "";
+    for (var k = 0; k < 6; k++) if (is_array(_gs[k])) s += string_char_at(FACES_LETRAS, k + 1);
+    return s;
+}
+
+// aceita uma grade só (fase de uma face) ou as 6 grades
+function como_grades(_g)
+{
+    if (array_length(_g) == 6) return _g;
+    return [_g, -1, -1, -1, -1, -1];
+}
+
+// vizinho da face _f pela borda _b (0 direita, 1 cima, 2 esquerda, 3 baixo): [face, borda por onde entra]
+// (mesma geometria do scr_cubo, sem precisar de uma fase-cubo aberta)
+function criador_vizinho(_f, _b)
+{
+    var fs = cubo_faces_base();
+    var A = fs[_f];
+    var be = cubo_dir_borda(_b);
+    var d = v3_soma(v3_esc(A.r, be[0]), v3_esc(A.u, be[1]));
+    for (var g = 0; g < 6; g++)
+    {
+        if (v3_igual(fs[g].n, d))
+        {
+            var mx = -v3_dot(A.n, fs[g].r), my = v3_dot(A.n, fs[g].u);
+            var be2 = cubo_borda_entrada(mx, my);
+            if (be2 != (_b + 2) % 4) return [-1, -1];       // face "de lado": essa borda é parede (veja cubo_prepara)
+            return [g, be2];
+        }
+    }
+    return [-1, -1];
+}
+
 function conta_pecas(_g)
 {
+    var gs = como_grades(_g);
     var n = [];
     for (var k = 0; k < array_length(global.pecas); k++) array_push(n, 0);
-    for (var j = 0; j < CRIADOR_LIN; j++)
+    for (var f = 0; f < 6; f++)
     {
-        for (var i = 0; i < CRIADOR_COL; i++)
+        var g = gs[f];
+        if (!is_array(g)) continue;
+        for (var j = 0; j < CRIADOR_LIN; j++)
         {
-            if (_g[j][i] >= 0) n[floor(_g[j][i] / 8)]++;
+            for (var i = 0; i < CRIADOR_COL; i++)
+            {
+                if (g[j][i] >= 0) n[floor(g[j][i] / 8)]++;
+            }
         }
     }
     return n;
@@ -253,18 +314,25 @@ function problemas_fase(_g)
     if (n[indice_peca("rato")] == 0) return "Falta o RATO (início)";
     if (n[indice_peca("chave")] == 0) return "Falta a CHAVE";
     if (n[indice_peca("porta")] == 0) return "Falta a PORTA";
-    // os dutos andam em par (nº 1 e nº 2): um sozinho não leva a lugar nenhum
-    var d1 = 0, d2 = 0, ip = indice_peca("duto");
-    for (var j = 0; j < CRIADOR_LIN; j++)
+    // os dutos andam em par (nº 1 e nº 2) e na MESMA face: um sozinho não leva a lugar nenhum
+    var gs = como_grades(_g);
+    var d1 = -1, d2 = -1, ip = indice_peca("duto");
+    for (var f = 0; f < 6; f++)
     {
-        for (var i = 0; i < CRIADOR_COL; i++)
+        var g = gs[f];
+        if (!is_array(g)) continue;
+        for (var j = 0; j < CRIADOR_LIN; j++)
         {
-            if (_g[j][i] == ip * 8) d1++;
-            if (_g[j][i] == ip * 8 + 1) d2++;
+            for (var i = 0; i < CRIADOR_COL; i++)
+            {
+                if (g[j][i] == ip * 8) d1 = f;
+                if (g[j][i] == ip * 8 + 1) d2 = f;
+            }
         }
     }
-    if (d1 > 0 && d2 == 0) return "Falta o duto nº 2 (par do nº 1)";
-    if (d2 > 0 && d1 == 0) return "Falta o duto nº 1 (par do nº 2)";
+    if (d1 >= 0 && d2 < 0) return "Falta o duto nº 2 (par do nº 1)";
+    if (d2 >= 0 && d1 < 0) return "Falta o duto nº 1 (par do nº 2)";
+    if (d1 >= 0 && d1 != d2) return "Os dois dutos têm que ficar na mesma face";
     return "";
 }
 
@@ -362,22 +430,20 @@ function bits_largura(_n)
     return w;
 }
 
-function codifica_fase(_f)
+// bits de uma grade (lista de peças usadas + trechos repetidos)
+function bits_grade(_g)
 {
-    var nome = limpa_nome(_f.nome);
-    var bits = bits_de(string_length(nome), 5);
-    for (var k = 1; k <= string_length(nome); k++) bits += bits_de(string_pos(string_char_at(nome, k), NOME_CHARS) - 1, 6);
     var total = CRIADOR_COL * CRIADOR_LIN;
     var plano = [];
     var lista = [];
     for (var q = 0; q < total; q++)
     {
-        var c = _f.grade[floor(q / CRIADOR_COL)][q % CRIADOR_COL];
+        var c = _g[floor(q / CRIADOR_COL)][q % CRIADOR_COL];
         array_push(plano, c);
         if (c >= 0 && array_get_index(lista, c) < 0) array_push(lista, c);
     }
     var n = array_length(lista);
-    bits += bits_de(n, 8);
+    var bits = bits_de(n, 8);
     for (var k = 0; k < n; k++) bits += bits_de(lista[k], 9);
     var w = bits_largura(n + 2);
     var q = 0;
@@ -397,41 +463,18 @@ function codifica_fase(_f)
             q += mesmo;
         }
     }
-    while (string_length(bits) % 6 != 0) bits += "0";
-    var s = "R4";
-    for (var k = 0; k < string_length(bits); k += 6)
-    {
-        var grupo = {s: string_copy(bits, k + 1, 6), p: 1};
-        s += b64_char(le_bits(grupo, 6));
-    }
-    return s + soma_codigo(s, 3);
+    return bits;
 }
 
-// lê um código "R4" (texto já limpo); devolve a fase ou undefined
-function decodifica_r4(_t)
+// lê uma grade (o contrário de bits_grade); undefined se o código estiver errado
+function le_grade(_r)
 {
-    var total_ch = string_length(_t);
-    if (total_ch < 8) return undefined;
-    var corpo = string_copy(_t, 1, total_ch - 3);
-    if (soma_codigo(corpo, 3) != string_copy(_t, total_ch - 2, 3)) return undefined;
-    var bits = "";
-    for (var k = 3; k <= string_length(corpo); k++) bits += bits_de(b64_valor(string_char_at(corpo, k)), 6);
-    var r = {s: bits, p: 1};
-    var tam = le_bits(r, 5);
-    if (tam < 0 || tam > 16) return undefined;
-    var nome = "";
-    for (var k = 0; k < tam; k++)
-    {
-        var v = le_bits(r, 6);
-        if (v < 0 || v >= string_length(NOME_CHARS)) return undefined;
-        nome += string_char_at(NOME_CHARS, v + 1);
-    }
-    var n = le_bits(r, 8);
+    var n = le_bits(_r, 8);
     if (n < 0) return undefined;
     var lista = [];
     for (var k = 0; k < n; k++)
     {
-        var c = le_bits(r, 9);
+        var c = le_bits(_r, 9);
         if (c < 0) return undefined;
         array_push(lista, c);
     }
@@ -442,8 +485,8 @@ function decodifica_r4(_t)
     var pos = 0;
     while (pos < total)
     {
-        var sim = le_bits(r, w);
-        var rep = le_gama(r);
+        var sim = le_bits(_r, w);
+        var rep = le_gama(_r);
         if (sim < 0 || rep < 0 || sim > n + 1 || pos + rep > total) return undefined;
         for (var k = 0; k < rep; k++)
         {
@@ -460,8 +503,76 @@ function decodifica_r4(_t)
     {
         if (plano[q] >= 0 && !poe_peca_codigo(g, q, plano[q])) return undefined;
     }
-    if (problemas_fase(g) != "") return undefined;
-    return {nome: nome, grade: g, validada: true, slot: -1};
+    return g;
+}
+
+// "R4" = fase de uma face só (FRENTE); "R5" = fase-cubo: depois do nome vêm 6 bits com as faces que
+// existem e a grade de cada uma, na ordem F D T E S I
+function codifica_fase(_f)
+{
+    var gs = grades_da_fase(_f);
+    var uma = true;
+    for (var k = 1; k < 6; k++) if (is_array(gs[k])) uma = false;
+    var nome = limpa_nome(_f.nome);
+    var bits = bits_de(string_length(nome), 5);
+    for (var k = 1; k <= string_length(nome); k++) bits += bits_de(string_pos(string_char_at(nome, k), NOME_CHARS) - 1, 6);
+    if (uma) bits += bits_grade(gs[0]);
+    else
+    {
+        var mascara = 0;
+        for (var k = 0; k < 6; k++) if (is_array(gs[k])) mascara += power(2, k);
+        bits += bits_de(mascara, 6);
+        for (var k = 0; k < 6; k++) if (is_array(gs[k])) bits += bits_grade(gs[k]);
+    }
+    while (string_length(bits) % 6 != 0) bits += "0";
+    var s = uma ? "R4" : "R5";
+    for (var k = 0; k < string_length(bits); k += 6)
+    {
+        var grupo = {s: string_copy(bits, k + 1, 6), p: 1};
+        s += b64_char(le_bits(grupo, 6));
+    }
+    return s + soma_codigo(s, 3);
+}
+
+// lê um código "R4" (uma face) ou "R5" (várias faces), texto já limpo; devolve a fase ou undefined
+function decodifica_r4(_t)
+{
+    var total_ch = string_length(_t);
+    if (total_ch < 8) return undefined;
+    var corpo = string_copy(_t, 1, total_ch - 3);
+    if (soma_codigo(corpo, 3) != string_copy(_t, total_ch - 2, 3)) return undefined;
+    var cubo = (string_copy(_t, 1, 2) == "R5");
+    var bits = "";
+    for (var k = 3; k <= string_length(corpo); k++) bits += bits_de(b64_valor(string_char_at(corpo, k)), 6);
+    var r = {s: bits, p: 1};
+    var tam = le_bits(r, 5);
+    if (tam < 0 || tam > 16) return undefined;
+    var nome = "";
+    for (var k = 0; k < tam; k++)
+    {
+        var v = le_bits(r, 6);
+        if (v < 0 || v >= string_length(NOME_CHARS)) return undefined;
+        nome += string_char_at(NOME_CHARS, v + 1);
+    }
+    var gs = [-1, -1, -1, -1, -1, -1];
+    if (!cubo)
+    {
+        gs[0] = le_grade(r);
+        if (gs[0] == undefined) return undefined;
+    }
+    else
+    {
+        var mascara = le_bits(r, 6);
+        if (mascara < 0 || (mascara & 1) == 0) return undefined;       // a FRENTE sempre existe
+        for (var k = 0; k < 6; k++)
+        {
+            if ((mascara & power(2, k)) == 0) continue;
+            gs[k] = le_grade(r);
+            if (gs[k] == undefined) return undefined;
+        }
+    }
+    if (problemas_fase(gs) != "") return undefined;
+    return {nome: nome, grade: gs[0], grades: gs, validada: true, slot: -1};
 }
 
 // formato antigo "RL3": "RL3" + tamanho do nome + nome + n + n códigos de peça (2 caracteres) + trechos (peça, repetições) + soma. Só lê (não escreve mais).
@@ -490,7 +601,7 @@ function decodifica_fase(_texto)
         if (b64_valor(ch) >= 0) t += ch;          // ignora espaços e quebras de linha
     }
     var total = string_length(t);
-    if (string_copy(t, 1, 2) == "R4") return decodifica_r4(t);
+    if (string_copy(t, 1, 2) == "R4" || string_copy(t, 1, 2) == "R5") return decodifica_r4(t);
     var versao = string_copy(t, 1, 3);
     if (total < 12 || (versao != "RL2" && versao != "RL3")) return undefined;
     var corpo = string_copy(t, 1, total - 4);
@@ -552,7 +663,7 @@ function decodifica_fase(_texto)
         if (p != fim + 1) return undefined;
     }
     if (problemas_fase(g) != "") return undefined;
-    return {nome: nome, grade: g, validada: true, slot: -1};
+    return {nome: nome, grade: g, grades: [g, -1, -1, -1, -1, -1], validada: true, slot: -1};
 }
 
 #endregion
@@ -593,20 +704,31 @@ function grava_custom()
 
 #region jogar a fase criada
 
-// cria as instâncias da fase em rm_custom (chamado no Room Start, antes de monta_fase)
+// cria as instâncias da fase em rm_custom (chamado no Room Start, antes de monta_fase).
+// A rm_custom é uma room de cubo (74x30 tiles): cada face vai para o seu encaixe e um obj_cubo diz quais existem.
 function constroi_fase_custom()
 {
     var f = global.custom_atual;
+    var gs = grades_da_fase(f);
+    instance_create_layer(0, 0, "Instances", obj_cubo, {faces: letras_faces(gs)});
+    var base = cubo_faces_base();
     var queijos = 0;
-    for (var j = 0; j < CRIADOR_LIN; j++)
+    for (var k = 0; k < 6; k++)
     {
-        for (var i = 0; i < CRIADOR_COL; i++)
+        var g = gs[k];
+        if (!is_array(g)) continue;
+        var ox = (CUBO_VAO + base[k].encaixe[0] * (CUBO_W + CUBO_VAO)) * TL;
+        var oy = (CUBO_VAO + base[k].encaixe[1] * (CUBO_H + CUBO_VAO)) * TL;
+        for (var j = 0; j < CRIADOR_LIN; j++)
         {
-            var c = f.grade[j][i];
-            if (c < 0) continue;
-            var idx = floor(c / 8);
-            instance_create_layer(i * TL, j * TL, "Instances", global.pecas[idx].obj, props_peca(idx, c % 8));
-            if (global.pecas[idx].k == "queijo") queijos++;
+            for (var i = 0; i < CRIADOR_COL; i++)
+            {
+                var c = g[j][i];
+                if (c < 0) continue;
+                var idx = floor(c / 8);
+                instance_create_layer(ox + i * TL, oy + j * TL, "Instances", global.pecas[idx].obj, props_peca(idx, c % 8));
+                if (global.pecas[idx].k == "queijo") queijos++;
+            }
         }
     }
     return {mundo: -1, nome: f.nome, tempo_par: 0, objetivo3: "chave", tem_queijo: queijos};

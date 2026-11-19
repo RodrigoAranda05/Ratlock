@@ -10,3 +10,4 @@ gpu_set_texfilter(false);
 gpu_set_blendenable(false);
 draw_surface_stretched(application_surface, 0, 0, _ww, _wh);       // mesmo tamanho: 1:1 (durante um redimensionamento, estica)
 gpu_set_blendenable(true);
+if (cubo_ativo()) cubo_desenha_giro();                              // fase-cubo: giro entre as faces

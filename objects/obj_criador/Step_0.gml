@@ -38,9 +38,7 @@ if (global.estado == "lista_custom")
         var f = global.custom_salvas[item.i];
         if (keyboard_check_pressed(ord("E")))
         {
-            global.ed = {nome: f.nome, grade: copia_grade(f.grade), validada: true, slot: item.i};
-            sel = indice_peca("pedra");
-            var_sel = 0;
+            edita_fase(f, item.i);
             global.estado = "editor";
         }
         else if (keyboard_check_pressed(ord("C"))) copiar_codigo(f);
@@ -75,6 +73,7 @@ else if (keyboard_check_pressed(ord("N"))) executa_acao("nome");
 else if (keyboard_check_pressed(ord("C"))) copiar_codigo(ed);
 else if (keyboard_check_pressed(ord("X"))) limpar();
 if (keyboard_check_pressed(ord("R"))) gira_variante();
+for (var nf = 0; nf < 6; nf++) if (keyboard_check_pressed(ord(string(nf + 1)))) troca_face(nf);     // 1-6: face do cubo
 if (keyboard_check_pressed(ord("Q")) || mouse_wheel_up()) escolhe_peca(sel - 1);
 if (keyboard_check_pressed(ord("E")) || mouse_wheel_down()) escolhe_peca(sel + 1);
 
@@ -91,7 +90,9 @@ if (mouse_check_button_pressed(mb_left))
         else escolhe_peca(ps);
     }
     else if (b >= 0) { pulso_botao[b] = 1; executa_acao(botoes[b].acao); }
+    else if (face_sob_mouse() >= 0) troca_face(face_sob_mouse());
 }
+if (mouse_check_button_pressed(mb_right) && face_sob_mouse() >= 0) apaga_face(face_sob_mouse());
 var cel = celula_sob_mouse();
 if (cel != undefined)
 {
