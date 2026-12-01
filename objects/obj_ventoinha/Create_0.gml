@@ -9,8 +9,9 @@ simbolo = puxa ? ["r", "u", "y", "n"][direcao] : ["R", "U", "Y", "N"][direcao];
 var _vertical = (direcao == 1 || direcao == 3);
 if (puxa) sprite_index = _vertical ? spr_vent_suga_v : spr_vent_suga_h;
 else sprite_index = _vertical ? spr_vent_sopra_v : spr_vent_sopra_h;
-// soprando para baixo: o mesmo desenho de cabeça para baixo (a origem do sprite é o canto de cima)
-if (simbolo == "N") { image_yscale = -1; y += TL; }
+// quadros 0-3: bocal para a direita (ou para cima); 4-7: para a esquerda (ou para baixo).
+// A setinha no bocal mostra o sentido: para fora soprando, para dentro puxando.
+quadro_base = (direcao == 2 || direcao == 3) ? 4 : 0;
 defasagem_anim = coluna + linha;
 
 // marca no mapa de vento os tiles que a corrente alcança (vai até a primeira parede)

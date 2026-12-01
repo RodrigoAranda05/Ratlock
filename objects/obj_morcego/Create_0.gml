@@ -27,3 +27,11 @@ dica_texto = "";
 if (variable_instance_exists(id, "fala") && is_string(fala)) dica_texto = fala;
 if (dica_texto == "" && variable_struct_exists(global.info_fase, "dica_morcego")) dica_texto = global.info_fase.dica_morcego;
 if (dica_texto == "") dica_texto = "A    D";
+// balão no estilo do corvo do Celeste: "AÇÃO|COMO FAZER" (a ação em azul em cima, a tecla embaixo).
+// Na room dá para escrever assim direto em "fala"; os textos antigos são convertidos aqui.
+switch (dica_texto)
+{
+    case "Aperte ESPAÇO para pular": dica_texto = "PULAR|APERTE ESPAÇO"; break;
+    case "Aperte E para escalar no cano": dica_texto = "ESCALAR|APERTE E"; break;
+    case "A    D": case "A D": dica_texto = "ANDAR|A D"; break;
+}

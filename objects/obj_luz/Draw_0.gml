@@ -5,8 +5,4 @@ if (global.luz_ligada)
 {
     for (var q = 0; q < array_length(global.lampadas); q++) desenha_brilho(global.lampadas[q].x, global.lampadas[q].y + 6, 70, 0.2);
 }
-for (var q = 0; q < array_length(global.inimigos); q++)
-{
-    var e = global.inimigos[q];
-}
 gpu_set_blendmode(bm_normal);

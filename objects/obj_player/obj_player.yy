@@ -32,8 +32,8 @@
   "resourceVersion":"2.0",
   "solid":false,
   "spriteId":{
-    "name":"spr_ed_rato",
-    "path":"sprites/spr_ed_rato/spr_ed_rato.yy",
+    "name":"spr_rato_parado",
+    "path":"sprites/spr_rato_parado/spr_rato_parado.yy",
   },
   "spriteMaskId":null,
   "visible":true,

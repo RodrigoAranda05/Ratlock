@@ -31,6 +31,15 @@ rota_x = 0;                    // ponto de partida
 voltando = false;              // fora da rota, caminhando de volta
 tempo_preso = 0;               // há quanto tempo está tentando voltar sem sair do lugar
 ultimo_x = 0;
+// eletricista: se não consegue chegar no cabo (fica pulando sem se aproximar), desiste dele por um tempo
+cabo_ignorado = undefined;
+ignora_cabo_t = 0;
+cabo_melhor_d = 99999;
+cabo_preso_t = 0;
+// preso (ex.: entre duas caixas): tenta andar mas não sai do lugar → fica parado um tempo em vez de ir e voltar
+prog_x0 = 0;
+prog_t = 0;
+parado_t = 0;
 depth = -5;
 image_speed = 0;
 
@@ -65,6 +74,8 @@ prepara_patrulha = function()
         fileira--;
     }
     atualiza_limites();
+    // colocado no ar: cai primeiro; a rota só é guardada quando ele pisa no chão (no atualiza)
+    if (!chao_inimigo(meio_col, fileira + 1)) { rota_fileira = -1; rota_x = x; ultimo_x = x; return; }
     guarda_rota();
 }
 
@@ -144,12 +155,7 @@ degrau_a_frente = function()
     var fx = (face > 0) ? x + w + 10 : x - 10;
     var col = floor(fx / TL);
     if (solido_inimigo(col, fileira) && !solido_inimigo(col, fileira - 1) && !solido_inimigo(col, fileira - 2)) return true;
-    var alvo = {x: (face > 0) ? x + w : x - 10, y: y, w: 10, h: h};
-    for (var k = 0; k < array_length(global.caixas); k++)
-    {
-        var b = global.caixas[k];
-        if (retangulos_batem(alvo, b) && b.y + b.h > y + h - 1 && b.y >= y + h - TL - 1 && !solido_inimigo(col, fileira - 1) && !solido_inimigo(col, fileira - 2)) return true;
-    }
+    // (caixa não precisa de pulo: ao encostar nela ele sobe como num degrau, no atualiza)
     return false;
 }
 
@@ -189,14 +195,57 @@ perto_de_lanterna = function()
     return false;
 }
 
-// está dentro de uma caixa? (inimigos não atravessam caixas)
+// está dentro de uma caixa? (inimigos não atravessam caixas; em cima dela pode ficar)
 esta_na_caixa = function()
 {
     for (var k = 0; k < array_length(global.caixas); k++)
     {
-        if (retangulos_batem(self, global.caixas[k])) return true;
+        var b = global.caixas[k];
+        if (y + h <= b.y + 1) continue;          // em cima da caixa
+        if (retangulos_batem(self, b)) return true;
     }
     return false;
+}
+
+// caindo em cima de uma caixa: fica de pé nela (assim o pulo por cima da caixa funciona)
+pousa_na_caixa = function(_dy)
+{
+    for (var k = 0; k < array_length(global.caixas); k++)
+    {
+        var b = global.caixas[k];
+        if (x + w > b.x + 1 && x < b.x + b.w - 1 && y + h > b.y && y + h - _dy - 2 <= b.y)
+        {
+            y = b.y - h;
+            return true;
+        }
+    }
+    return false;
+}
+
+// outros inimigos no mesmo chão encostados neste: [o da frente atrapalha?, para onde se afastar se estão um dentro do outro]
+fila_inimigos = function()
+{
+    var na_frente = false, afasta = 0;
+    var ex = x + w / 2;
+    for (var k = 0; k < array_length(global.inimigos); k++)
+    {
+        var o = global.inimigos[k];
+        if (o == id || !instance_exists(o)) continue;
+        if (abs((o.y + o.h) - (y + h)) > 6) continue;               // outro andar (ou pulando bem alto)
+        var oex = o.x + o.w / 2;
+        var dist = ex - oex;
+        if (abs(dist) < (w + o.w) / 2 - 2)
+        {
+            // um dentro do outro: cada um vai para um lado (o empate é decidido pelo número da instância)
+            afasta = (dist != 0) ? sign(dist) : ((real(id) > real(o)) ? 1 : -1);
+        }
+        else
+        {
+            var vao = (face > 0) ? o.x - (x + w) : x - (o.x + o.w);
+            if (vao >= -2 && vao < 3) na_frente = true;
+        }
+    }
+    return [na_frente, afasta];
 }
 
 // comportamento a cada quadro (chamado pelo obj_game, depois do rato)
@@ -220,6 +269,7 @@ atualiza = function()
 {
     desencalha();
     if (chao) atualiza_limites();
+    if (chao && rota_fileira < 0) guarda_rota();       // nasceu no ar e acabou de cair: a rota é o chão onde caiu
     indo_cabo = false;
     voltando = false;           // o ramo da patrulha liga de novo se ele estiver fora da rota
     var p = global.jogador;
@@ -252,7 +302,7 @@ atualiza = function()
     trepando = 0;
     if (!cego)
     {
-        if (enxerga) { alerta = 1; memoria = 1.2; }
+        if (enxerga) { alerta = 1; memoria = 1.2; parado_t = 0; }       // viu o rato: sai de onde estava parado (preso) e vai atrás
         else if (alerta != 0)
         {
             memoria -= DT;
@@ -266,6 +316,8 @@ atualiza = function()
             velocidade = (tipo == "C") ? 128 : 82;
             if (abs(dx) <= 6) velocidade = 0;
             else if ((face > 0 && x >= caca_fim + 8) || (face < 0 && x <= caca_ini - 8)) velocidade = 0;
+            // fila: outro guarda logo à frente indo para o mesmo lugar → espera atrás dele (não sobe em cima)
+            if (velocidade > 0 && fila_inimigos()[0]) velocidade = 0;
         }
         else
         {
@@ -277,9 +329,11 @@ atualiza = function()
                 for (var q = 0; q < array_length(global.cabos); q++)
                 {
                     var cb = global.cabos[q];
+                    if (ignora_cabo_t > 0 && cb == cabo_ignorado) continue;     // desistiu desse por enquanto
                     if (cb.roido && abs(cb.x - ex) < melhor_dist && alcanca_cabo(cb)) { melhor_dist = abs(cb.x - ex); cabo_alvo = cb; }
                 }
             }
+            if (cabo_alvo == undefined) { cabo_melhor_d = 99999; cabo_preso_t = 0; }
             if (cabo_alvo != undefined)
             {
                 indo_cabo = true;
@@ -309,6 +363,14 @@ atualiza = function()
                     reparo = 0;
                     face = (d > 0) ? 1 : -1;
                     velocidade = 62;
+                    // não está chegando mais perto (pulando sem sair do lugar)? desiste desse cabo por 6 s
+                    if (abs(d) < cabo_melhor_d - 2) { cabo_melhor_d = abs(d); cabo_preso_t = 0; }
+                    else cabo_preso_t += DT;
+                    if (cabo_preso_t > 2.5)
+                    {
+                        cabo_ignorado = cabo_alvo; ignora_cabo_t = 6;
+                        cabo_melhor_d = 99999; cabo_preso_t = 0; velocidade = 0; indo_cabo = false;
+                    }
                 }
             }
             else
@@ -323,8 +385,10 @@ atualiza = function()
                     // rota padrão: anda até a parede (ou a beirada) e volta
                     voltando = false; tempo_preso = 0;
                     velocidade = (tipo == "C") ? 55 : 42;
-                    if (x <= patrulha_ini) face = 1;
-                    if (x >= patrulha_fim) face = -1;
+                    if (rota_fileira < 0 || !chao) velocidade = 0;     // ainda caindo: não anda no ar
+                    else if (patrulha_fim - patrulha_ini < 1) velocidade = 0;   // sem chão para andar: fica parado
+                    if (velocidade > 0 && x <= patrulha_ini) face = 1;
+                    if (velocidade > 0 && x >= patrulha_fim) face = -1;
                 }
                 else
                 {
@@ -332,6 +396,7 @@ atualiza = function()
                     voltando = true;
                     face = (rota_x > x) ? 1 : -1;
                     velocidade = (tipo == "C") ? 70 : 52;
+                    if (abs(rota_x - x) < 2) { guarda_rota(); velocidade = 0; }     // chegou ao ponto (em outro andar): a rota passa a ser aqui
                     if ((face > 0 && x >= caca_fim) || (face < 0 && x <= caca_ini)) velocidade = 0;
                     if (abs(x - ultimo_x) < 0.3) tempo_preso += DT; else tempo_preso = 0;
                     // não tem como voltar (caiu num andar de baixo, portão fechado...): a rota passa a ser aqui
@@ -341,11 +406,46 @@ atualiza = function()
             }
         }
     }
+    if (ignora_cabo_t > 0) ignora_cabo_t -= DT;
+    // não está saindo do lugar (indo e voltando entre duas caixas, pulando contra a parede...): para de andar.
+    // De tempos em tempos tenta de novo (alguém pode ter empurrado a caixa)
+    if (parado_t > 0 && (alerta != 0 || alarme)) parado_t = 0;         // perseguindo nunca fica parado de propósito
+    if (parado_t > 0) { parado_t -= DT; velocidade = 0; prog_x0 = x; prog_t = 0; }
+    else if (velocidade != 0 && trepando == 0)
+    {
+        prog_t += DT;
+        if (abs(x - prog_x0) > 12) { prog_x0 = x; prog_t = 0; }
+        else if (prog_t > 1.5) { parado_t = 4; velocidade = 0; prog_t = 0; }
+    }
+    else { prog_x0 = x; prog_t = 0; }
     // perseguindo (ou indo ao cabo): pula degraus de 1 tile, como uma caixa ou um bloco
     if (chao && velocidade != 0 && (alerta != 0 || indo_cabo || voltando) && degrau_a_frente()) { velv = -250; chao = false; }
     velh = face * velocidade;
+    // um dentro do outro (vários indo para o mesmo lugar): vão se afastando para os lados
+    var _fila = fila_inimigos();
+    // só parado: dois andando que se cruzam passam um pelo outro normalmente
+    if (_fila[1] != 0 && velocidade == 0) { var _ff = face; move_x_grade(self, _fila[1] * 30 * DT, solido_inimigo); if (esta_na_caixa()) x -= _fila[1] * 30 * DT; face = _ff; }
     var bateu = move_x_grade(self, velh * DT, solido_inimigo);
-    if (!bateu && esta_na_caixa()) { x -= velh * DT; bateu = true; }
+    if (!bateu && esta_na_caixa())
+    {
+        // caixa na frente: quem está indo a algum lugar (perseguindo, indo ao cabo, voltando) sobe nela como um
+        // degrau, se couber em cima; senão bate e volta
+        var _subiu = false;
+        if (chao && (alerta != 0 || indo_cabo || voltando))
+        {
+            for (var k = 0; k < array_length(global.caixas); k++)
+            {
+                var b = global.caixas[k];
+                if (!retangulos_batem(self, b) || (y + h) - b.y > TL + 2) continue;
+                var _y0 = y;
+                y = b.y - h;
+                if (tile_sobreposto(self, solido_inimigo) == undefined && !esta_na_caixa()) { _subiu = true; velv = 0; }
+                else y = _y0;
+                break;
+            }
+        }
+        if (!_subiu) { x -= velh * DT; bateu = true; }
+    }
     if (bateu && alerta == 0)
     {
         var tem_cabo_roido = false;
@@ -362,7 +462,9 @@ atualiza = function()
     {
         velv = min(velv + 900 * DT, 400);
         // true: as plataformas de mão única (=) seguram o inimigo por cima, como seguram o rato
-        if (move_y_grade(self, velv * DT, solido_inimigo, true)) { chao = (velv > 0); velv = 0; }
+        var _dy = velv * DT;
+        if (move_y_grade(self, _dy, solido_inimigo, true)) { chao = (velv > 0); velv = 0; }
+        else if (velv >= 0 && pousa_na_caixa(_dy)) { chao = true; velv = 0; }    // de pé em cima de uma caixa
     }
     // contato: quem já te viu mata até no barril; o cão sempre mata
     if (!cego && !no_escuro && (!p.escondido || tipo == "C" || alerta != 0) && retangulos_batem(p, {x: x + 2, y: y + 2, w: w - 4, h: h - 3})) p.morre();

@@ -12,7 +12,8 @@ else if (global.estado == "play" && !global.pausa && instance_exists(global.joga
     passo_fase();
     if (!global.cheat) global.stats.tempo += DT;
     global.tempo_gravar -= DT;
-    if (global.tempo_gravar <= 0) { global.tempo_gravar = 20; grava_save(); }      // guarda tempo e mortes de vez em quando
+    // guarda tempo e mortes de vez em quando (gravar no disco dá um soluço: a cada 60 s; fim de fase e saída já gravam)
+    if (global.tempo_gravar <= 0) { global.tempo_gravar = 60; grava_save(); }
 }
 else if (global.estado == "clear")
 {
@@ -21,3 +22,6 @@ else if (global.estado == "clear")
 }
 else global.tempo_tela += DT;
 
+// esconde o que está longe da câmera (só refaz quando a câmera muda)
+if (room != rm_menu && room != rm_criador) atualiza_corte();
+else corte_cam = [-1, -1, -1, -1];

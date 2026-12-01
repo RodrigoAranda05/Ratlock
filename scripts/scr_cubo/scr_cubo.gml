@@ -29,6 +29,7 @@
 #macro CUBO_H 12          // altura de cada face, em tiles
 #macro CUBO_VAO 2         // vão vazio entre as faces na room, em tiles
 #macro CUBO_GIRO_T 2    // segundos do giro 3D entre as faces
+#macro CUBO_MINI_SEMPRE false   // true = minicubo sempre no canto; false = ele só aparece enquanto o cubo gira entre as faces
 #macro CUBO_PLANO_T 0.4   // segundos do giro no plano (face nova "de lado")
 
 function cubo_ativo()
@@ -44,15 +45,16 @@ function cubo_girando()
 
 // as 6 faces: letra, nome, cor, encaixe na room [coluna, linha] e orientação 3D
 // (x para a direita, y para cima, z saindo da FRENTE em direção ao jogador)
+#macro COR_FACE 0x4f6c9e     // todas as faces do cubo com a mesma cor
 function cubo_faces_base()
 {
     return [
-        {letra: "F", nome: "FRENTE",   cor: 0x4a7bd1, encaixe: [0, 0], n: [0, 0, 1],  r: [1, 0, 0],  u: [0, 1, 0]},
-        {letra: "D", nome: "DIREITA",  cor: 0xd1574a, encaixe: [1, 0], n: [1, 0, 0],  r: [0, 0, -1], u: [0, 1, 0]},
-        {letra: "T", nome: "TRÁS",     cor: 0x58b368, encaixe: [2, 0], n: [0, 0, -1], r: [-1, 0, 0], u: [0, 1, 0]},
-        {letra: "E", nome: "ESQUERDA", cor: 0xd1a24a, encaixe: [0, 1], n: [-1, 0, 0], r: [0, 0, 1],  u: [0, 1, 0]},
-        {letra: "S", nome: "SUPERIOR", cor: 0x9a6ad1, encaixe: [1, 1], n: [0, 1, 0],  r: [1, 0, 0],  u: [0, 0, -1]},
-        {letra: "I", nome: "INFERIOR", cor: 0x4ab8c4, encaixe: [2, 1], n: [0, -1, 0], r: [1, 0, 0],  u: [0, 0, 1]}
+        {letra: "F", nome: "FRENTE",   cor: COR_FACE, encaixe: [0, 0], n: [0, 0, 1],  r: [1, 0, 0],  u: [0, 1, 0]},
+        {letra: "D", nome: "DIREITA",  cor: COR_FACE, encaixe: [1, 0], n: [1, 0, 0],  r: [0, 0, -1], u: [0, 1, 0]},
+        {letra: "T", nome: "TRÁS",     cor: COR_FACE, encaixe: [2, 0], n: [0, 0, -1], r: [-1, 0, 0], u: [0, 1, 0]},
+        {letra: "E", nome: "ESQUERDA", cor: COR_FACE, encaixe: [0, 1], n: [-1, 0, 0], r: [0, 0, 1],  u: [0, 1, 0]},
+        {letra: "S", nome: "SUPERIOR", cor: COR_FACE, encaixe: [1, 1], n: [0, 1, 0],  r: [1, 0, 0],  u: [0, 0, -1]},
+        {letra: "I", nome: "INFERIOR", cor: COR_FACE, encaixe: [2, 1], n: [0, -1, 0], r: [1, 0, 0],  u: [0, 0, 1]}
     ];
 }
 
@@ -64,7 +66,6 @@ function v3_igual(_a, _b) { return abs(_a[0] - _b[0]) < 0.01 && abs(_a[1] - _b[1
 
 // bordas: 0 direita, 1 cima, 2 esquerda, 3 baixo. Direção de cada uma com "cima" positivo.
 function cubo_dir_borda(_b) { return [[1, 0], [0, 1], [-1, 0], [0, -1]][_b]; }
-function cubo_nome_borda(_b) { return ["direita", "cima", "esquerda", "baixo"][_b]; }
 
 // monta global.cubo (chamado pelo obj_cubo). _letras: quais faces existem, ex. "FDTESI" ou "FDS"
 function cubo_prepara(_letras)
@@ -740,15 +741,6 @@ function cubo_face_visivel(_R, _f)
     return nv[0] * (0 - nv[0]) + nv[1] * (0 - nv[1]) + nv[2] * (5 - nv[2]) > 0;
 }
 
-// posição (s,t) de uma instância na face dela
-function cubo_st_de(_o)
-{
-    var c = global.cubo;
-    var f = cubo_face_em(_o.x + 8, _o.y + 8);
-    if (f < 0) return undefined;
-    var F = c.faces[f];
-    return [f, (_o.x + 8 - F.ox) / c.W * 2 - 1, 1 - (_o.y + 8 - F.oy) / c.H * 2];
-}
 
 // desenha o cubo (minicubo ou cubo inteiro) no GUI. _textura: usa os retratos das faces visitadas.
 // Luz suave vinda de cima (cada face mais clara em cima), bordas com chanfro claro/escuro, a face atual com
@@ -865,12 +857,10 @@ function cubo_desenha_minicubo()
 {
     var c = global.cubo;
     if (c.quantas <= 1 || c.insp) return;
+    if (!CUBO_MINI_SEMPRE && c.giro_fase == 0) return;     // só aparece durante a troca de face
     var cx = VW - 26, cy = 25 + sin(current_time / 700) * 0.8;
-    desenha_painel(VW - 50, 3, 47, 52, 0.55, 0x3b4a63);
-    draw_sprite_ext(spr_brilho, 0, cx, cy, 0.9, 0.9, 0, cor_rgb(0x4a6aa8), 0.16);
     cubo_sombra(cx, 42, 12, 2.5, 0.8);
     cubo_desenha_3d(cubo_q_mini(), cx, cy, 11, 0.95, false);
-    desenha_texto("TAB", cx, 49.5, 0x6f7d96, "center", 7);
 }
 
 // ---------- cubo inteiro (Tab): o jogo para e dá para olhar o cubo face por face ----------
@@ -917,26 +907,26 @@ function cubo_le_inspecao()
     var c = global.cubo;
     if (!c.insp)
     {
-        if (keyboard_check_pressed(vk_tab)) { cubo_abre_inspecao(); return c.insp; }
+        if (keyboard_check_pressed(vk_tab) || pad_apertou(gp_select)) { cubo_abre_inspecao(); return c.insp; }
         return false;
     }
     c.insp_t = min(1, c.insp_t + DT / 0.25);
     c.insp_anim = min(1, c.insp_anim + DT / 0.45);
-    if (keyboard_check_pressed(vk_tab) || keyboard_check_pressed(vk_escape))
+    if (keyboard_check_pressed(vk_tab) || keyboard_check_pressed(vk_escape) || pad_apertou(gp_select) || pad_apertou(gp_face2) || pad_apertou(gp_start))
     {
         c.insp = false;
         toca_som("snd_menu_volta", 0.6);
         return true;
     }
-    if (keyboard_check_pressed(ord("R")) && c.insp_face != c.atual)          // volta para a face onde o rato está
+    if ((keyboard_check_pressed(ord("R")) || pad_apertou(gp_face4)) && c.insp_face != c.atual)          // volta para a face onde o rato está
     {
         c.insp_de = cubo_q_insp(); c.insp_para = cubo_q_face(c.atual, CUBO_INCLINA_TAB); c.insp_face = c.atual; c.insp_anim = 0;
         return true;
     }
-    if (keyboard_check_pressed(vk_right) || keyboard_check_pressed(ord("D"))) cubo_insp_vira(0);
-    else if (keyboard_check_pressed(vk_up) || keyboard_check_pressed(ord("W"))) cubo_insp_vira(1);
-    else if (keyboard_check_pressed(vk_left) || keyboard_check_pressed(ord("A"))) cubo_insp_vira(2);
-    else if (keyboard_check_pressed(vk_down) || keyboard_check_pressed(ord("S"))) cubo_insp_vira(3);
+    if (keyboard_check_pressed(vk_right) || keyboard_check_pressed(ord("D")) || global.pad_menu == "right") cubo_insp_vira(0);
+    else if (keyboard_check_pressed(vk_up) || keyboard_check_pressed(ord("W")) || global.pad_menu == "up") cubo_insp_vira(1);
+    else if (keyboard_check_pressed(vk_left) || keyboard_check_pressed(ord("A")) || global.pad_menu == "left") cubo_insp_vira(2);
+    else if (keyboard_check_pressed(vk_down) || keyboard_check_pressed(ord("S")) || global.pad_menu == "down") cubo_insp_vira(3);
     // arrastar com o mouse: puxar para um lado vira o cubo como as setas
     var mx = mouse_layout_x(), my = mouse_layout_y();
     if (mouse_check_button_pressed(mb_left)) { c.insp_arrasta = true; c.insp_mx = mx; c.insp_my = my; }
@@ -979,7 +969,6 @@ function cubo_desenha_inspecao()
     cubo_desenha_3d(cubo_q_insp(), cx, cy, tam, e, true);
     if (e < 1) return;
 
-    desenha_titulo_faixa("O CUBO", "As faces que você já explorou");
     // setas para os lados que têm passagem (com o nome da face, se você já esteve lá)
     var dirs = [[1, 0], [0, -1], [-1, 0], [0, 1]];
     var dist = [124, 84, 124, 104];
@@ -1003,38 +992,10 @@ function cubo_desenha_inspecao()
     // nome da face que está de frente
     var nome_f = c.visitadas[c.insp_face] ? c.faces[c.insp_face].nome : "?";
     var aqui = (c.insp_face == c.atual);
-    var txt = nome_f + (aqui ? "  ·  VOCÊ ESTÁ AQUI" : "");
+    var txt = tr(nome_f) + (aqui ? "  ·  " + tr("VOCÊ ESTÁ AQUI") : "");
     var lw = largura_texto(txt, 9) + 22;
     desenha_painel(VW / 2 - lw / 2, 238, lw, 15, 0.85, aqui ? 0xb8952a : 0x4a5a78);
-    desenha_texto(txt, VW / 2, 246, aqui ? 0xffd84a : 0xdfe6f2, "center", 9);
-    desenha_dicas(264, [["Setas", "virar"], ["R", "face atual"], ["Tab", "voltar"]]);
+    desenha_texto(txt, VW / 2, 246, aqui ? COR_SEL : 0xb9b2cc, "center", 9);
+    desenha_dicas(256, [["Setas", "virar"], ["R", "face atual"], ["Tab", "voltar"]]);
 }
 
-// ---------- mapinha do cubo (GUI, dentro de gui_comeca) ----------
-// Aparece no canto depois de cada troca de face, no começo das fases com mais de uma face e na pausa,
-// e some devagar. Mostra a planificação em cruz, a face atual, a chave e a porta.
-function cubo_desenha_mapa()
-{
-    var c = global.cubo;
-    if (c.quantas <= 1) return;
-    var alfa = global.pausa ? 1 : clamp(c.mapa_t / 0.6, 0, 1);
-    if (c.giro_fase > 0) alfa = 1;
-    if (alfa <= 0) return;
-    var cel = 13;
-    var x0 = VW - cel * 4 - 10, y0 = 10;
-    desenha_rect_alfa(x0 - 4, y0 - 4, cel * 4 + 8, cel * 3 + 8, 0x0b0e15, 0.6 * alfa);
-    var pos = [[1, 1], [2, 1], [3, 1], [0, 1], [1, 0], [1, 2]];      // F D T E S I na planificação em cruz
-    var face_chave = (instance_exists(global.chave) && variable_instance_exists(global.chave, "cubo_face")) ? global.chave.cubo_face : -1;
-    var face_porta = instance_exists(obj_porta) ? cubo_face_em(obj_porta.x + 8, obj_porta.y + 8) : -1;
-    for (var f = 0; f < 6; f++)
-    {
-        var fc = c.faces[f];
-        if (!fc.existe) continue;
-        var cx = x0 + pos[f][0] * cel, cy = y0 + pos[f][1] * cel;
-        var e_atual = (f == c.atual);
-        if (e_atual) desenha_rect_alfa(cx, cy, cel, cel, 0xffd84a, alfa);
-        desenha_rect_alfa(cx + 1, cy + 1, cel - 2, cel - 2, fc.cor, (e_atual ? 1 : 0.45) * alfa);
-        if (f == face_chave && !global.tem_chave) draw_sprite_ext(spr_chave, 0, cx + cel / 2, cy + cel / 2, 0.45, 0.45, 0, c_white, alfa);
-        if (f == face_porta) desenha_rect_alfa(cx + cel - 5, cy + cel - 6, 3, 4, 0x8a4b2a, alfa);
-    }
-}

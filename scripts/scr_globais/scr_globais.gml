@@ -3,13 +3,17 @@
 
 function inicia_globais()
 {
+    global.gui_bx = 0; global.gui_by = 0; global.gui_bw = VW; global.gui_bh = VH;      // área da janela no layout (gui_comeca)
     global.debug = false;
+    global.treme = 0;               // força da tremida de tela (treme)
+    global.congela = 0;             // pausa de impacto em segundos
 
     // tamanho da fase atual em tiles (obj_game acerta isso a cada room) e fonte de alta resolução
     global.colunas = 30;
     global.linhas = 17;
     cria_fonte();
     inicia_audio();
+    entrada_inicia();       // teclado / controle (scr_entrada)
 
     // tempo, avisos e telas
     global.tempo_jogo = 0;          // relógio de animação (nunca para)
@@ -17,27 +21,25 @@ function inicia_globais()
     global.aviso_texto = "";
     global.aviso_tempo = 0;
     global.tempo_tela = 0;          // tempo desde que a tela atual abriu
-    global.estado = "title";        // title, worlds, select, play, clear, win, lista_custom, editor
+    global.estado = "title";        // title, select, play, clear, win, lista_custom, editor
     global.modo = "normal";         // normal, challenge, teste (testando no editor) ou custom (fase do jogador)
     global.menu_cursor = 0;
-    global.mundo_cursor = 0;
-    global.mundo_sel = 0;
     global.fase_cursor = 0;
+    global.sel_rol = -99999;        // rolagem da escolha de fase (-99999: centraliza no escolhido)
+    global.sel_rol_v = 0;
     global.cfg_cursor = 0;
     global.cfg_confirma = false;    // true = esperando o segundo Enter para apagar o progresso
+    global.cfg_nome_edit = false;   // true = digitando o nome do jogador (CONFIGURAÇÕES)
+    global.cfg_nome_antes = "";
+    global.ext_cursor = 0;          // tela EXTRAS: 0 modo desafio, 1 criar fases
     global.des_cursor = 0;          // linha do menu do modo desafio
     global.cfg_cursor = 0;          // linha escolhida em CONFIGURAÇÕES
-    global.menu_barra_y = -1;
-    global.mundo_quadro = -1;
     global.pausa = false;              // true quando o menu de pausa está aberto
     global.pausa_cursor = 0;            // escolha do menu de pausa
     global.pausa_sair_confirma = false;
     global.volta_para_pausa = false; // sub-popup de confirmar saída dentro do pausa       // x da moldura dourada na seleção de mundo (desliza até o escolhido)
     global.sair_confirma = false;   // popup "sair do jogo?" aberto na tela inicial
     global.sair_op = 1;             // 0 = SIM, 1 = NÃO
-    global.mapa = {rx: 0, ry: 0, estado: "", anda: false, face: 1};    // rato andando no mapa de mundos/fases
-    global.fase_rolagem = 0;        // primeira linha de fases visível na seleção
-    global.mundo_rolagem = 0;       // primeira linha de mundos visível
 
     // criador de fases
     global.ed = undefined;          // fase que está no editor: {nome, grade, validada, slot}
@@ -74,11 +76,15 @@ function inicia_globais()
     global.alarme = false;
     global.relogio_laser = 0;
     global.energia = true;          // poças eletrificadas
+    global.agua_lider = noone;      // poça que desenha a água toda (scr_agua)
+    global.agua_trechos = [];
+    global.agua_fundo = [];
 
     // o que a fase em andamento tem (montado pelo obj_game.monta_fase no Room Start)
     global.grade = [];              // grade de colisão: um caractere por tile
     global.mapa_vento = [];
-    global.trans = {fase: "off", t: 0, destino: -1, origem: -1, estado: undefined};     // transição de tela: off, sai (escurece), espera, entra (clareia)
+    global.vento_lista = [];        // tiles com vento para desenhar (vento_prepara_lista)
+    global.trans = {fase: "off", t: 0, destino: -1, origem: -1, estado: undefined, tipo: "persiana"};     // transição de tela: off, sai (escurece), espera, entra (clareia)
     global.particulas = [];
     global.caixas = [];
     global.cabos = [];

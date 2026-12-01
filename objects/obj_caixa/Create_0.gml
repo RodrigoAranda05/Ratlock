@@ -1,6 +1,9 @@
 // ===== obj_caixa: caixa empurrável =====
-w = 16;
-h = 16;
+// a caixa desenhada tem 14x14 (encostada embaixo no bloco): a colisão é do mesmo tamanho
+w = 14;
+h = 14;
+x += 1;
+y += 2;
 velh = 0;
 velv = 0;
 x_inicial = x;          // volta pra cá se cair no vazio

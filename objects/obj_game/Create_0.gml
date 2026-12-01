@@ -44,13 +44,17 @@ ajusta_tela = function()
     view_visible[0] = true;
     camera_set_view_pos(view_camera[0], 0, 0);
     camera_set_view_size(view_camera[0], room_width, room_height);
+    // fase-cubo: a câmera mostra só a face atual (scr_cubo)
+    if (cubo_ativo()) cubo_camera(ww, wh);
+    // a fase enche a janela inteira, sem faixas. Nas janelas da lista (múltiplos de 352x192) a
+    // ampliação é inteira e os pixels saem perfeitos; em tela cheia ela estica só um pouquinho.
+    var pw = ww, ph = wh;
     view_xport[0] = 0;
     view_yport[0] = 0;
-    view_wport[0] = ww;
-    view_hport[0] = wh;
+    view_wport[0] = pw;
+    view_hport[0] = ph;
+    global.porta_jogo = [view_xport[0], view_yport[0], pw, ph];
     surface_resize(application_surface, ww, wh);
-    // fase-cubo: a câmera mostra só a face atual, no meio da janela (scr_cubo)
-    if (cubo_ativo()) cubo_camera(ww, wh);
     // GUI cobrindo a janela inteira a partir do canto (0,0). Com display_set_gui_size o GameMaker
     // encaixava a GUI na proporção da surface e ela ficava deslocada (faixa sem véu na esquerda).
     display_set_gui_maximise(1, 1, 0, 0);
@@ -98,7 +102,32 @@ junta_tiles_pedra = function()
     {
         var c = _pintados[k][0];
         var l = _pintados[k][1];
-        tilemap_set(_mapa, 1 + quadro_pedra(c, l), c, l);   // +1: o tile 0 é o vazio
+        var _q = quadro_pedra(c, l);
+        if (_q >= 46) _q = 20;                              // tijolos (46-49) só existem no spr_pedra, não no tileset
+        tilemap_set(_mapa, 1 + _q, c, l);                   // +1: o tile 0 é o vazio
+    }
+}
+
+// Pedras-objeto (obj_pedra) viram tiles: o bloco de cada uma é escolhido UMA vez aqui e vai para um tilemap.
+// Antes cada pedra se desenhava sozinha a cada quadro olhando os 8 vizinhos (milhares de pedras por fase-cubo),
+// e isso derrubava o FPS. Desenhar um tilemap é quase de graça.
+pedras_em_tiles = function()
+{
+    if (instance_number(obj_pedra) == 0) return;
+    var _camada = layer_create(51, "tl_pedra_auto");       // logo atrás das outras células (depth 50)
+    var _mapa = layer_tilemap_create(_camada, 0, 0, ts_pedra, GW, GH);
+    with (obj_pedra)
+    {
+        if (object_index == obj_pedra && coluna >= 0 && coluna < GW && linha >= 0 && linha < GH)
+        {
+            quadro = quadro_pedra(coluna, linha);
+            // os blocos do tileset (0-45) vão para o tilemap; os com tijolos (46-49) a pedra mesma desenha (já sabe o quadro)
+            if (quadro < 46)
+            {
+                tilemap_set(_mapa, 1 + quadro, coluna, linha);                     // +1: o tile 0 é o vazio
+                visible = false;                                                    // não roda mais o Draw
+            }
+        }
     }
 }
 
@@ -127,6 +156,7 @@ monta_fase = function()
 
     // pedras pintadas no Room Editor (layer de tiles "tl_pedra"): entram na grade e escolhem o bloco pelos vizinhos
     junta_tiles_pedra();
+    pedras_em_tiles();
 
     // listas que os outros objetos consultam
     global.caixas = [];    with (obj_caixa) array_push(global.caixas, id);
@@ -187,6 +217,8 @@ monta_fase = function()
         for (var j = linha + 1; j < GH && tile_em(coluna, j) == "."; j++) instance_create_layer(coluna * TL, j * TL, "Instances", obj_fio);
     }
     with (obj_ventoinha) prepara();         // marca a zona de vento
+    vento_prepara_lista();                  // os fios de vento que aparecem (desenha_vento)
+    agua_prepara();                         // lagos: superfícies com ondas (scr_agua)
     // fase que começa sem energia: todos os cabos estão desligados
     if (array_length(global.cabos) > 0)
     {
@@ -211,10 +243,32 @@ monta_fase = function()
 #region o mundo anda (chamado no End Step, depois que o rato se moveu)
 
 // ordem do quadro: dutos -> inimigos -> mundo -> contadores -> espinhos -> chave -> porta
+// ---------- não desenhar o que está fora da tela ----------
+// O GameMaker roda o Draw de toda instância visível, mesmo fora da câmera. Nas fases-cubo a room tem as 6 faces
+// e só uma aparece: os objetos que só enfeitam ou ficam parados são escondidos quando estão longe da câmera.
+// Só recalcula quando a câmera muda (troca de face, room nova).
+corte_cam = [-1, -1, -1, -1];
+corte_objs = [obj_detalhe, obj_tijolo, obj_espinho, obj_fio, obj_cabo, obj_portao, obj_plataforma, obj_duto, obj_queijo, obj_lampada];   // (a água tem o seu próprio corte)
+atualiza_corte = function()
+{
+    var cam = view_camera[0];
+    var cx = camera_get_view_x(cam), cy = camera_get_view_y(cam), cw = camera_get_view_width(cam), ch = camera_get_view_height(cam);
+    if (cx == corte_cam[0] && cy == corte_cam[1] && cw == corte_cam[2] && ch == corte_cam[3]) return;
+    corte_cam = [cx, cy, cw, ch];
+    var m = 64;                                  // folga: peças maiores que um tile e o começo do giro do cubo
+    var x0 = cx - m, y0 = cy - m, x1 = cx + cw + m, y1 = cy + ch + m;
+    for (var k = 0; k < array_length(corte_objs); k++)
+    {
+        with (corte_objs[k]) visible = (x >= x0 && x <= x1 && y >= y0 && y <= y1);
+    }
+}
+
 passo_fase = function()
 {
     var p = global.jogador;
     if (p.morto) return;
+    // pausa de impacto (hitstop): o mundo para por um instante
+    if (global.congela > 0) { global.congela -= DT; return; }
     if (cubo_ativo()) cubo_passo();         // fase-cubo: o rato (e a chave) passam de uma face para outra
     p.verifica_dutos();
     with (obj_inimigo) atualiza();
@@ -255,8 +309,6 @@ troca_cor_pendente = function()
         global.cor_pendente = -1;
         if (global.cor_ativa < 0) return;
         global.cor_ativa = -1;
-        var _p = global.jogador;
-        faiscas(_p.x + _p.w / 2, _p.y + _p.h - 3, 10);
         toca_som("snd_botao");
         toca_som("snd_cor", 0.5, 0.8);
         return;
@@ -272,11 +324,10 @@ troca_cor_pendente = function()
     if (!ocupado)
     {
         global.cor_ativa = global.cor_pendente;
-        faiscas(p.x + p.w / 2, p.y + p.h - 3, 10);
         toca_som("snd_botao");
         toca_som("snd_cor", 0.5);
         var nomes = ["vermelhas", "azuis", "verdes", "amarelas"];
-        mostra_aviso("Blocos " + nomes[global.cor_ativa] + " ativos", 2);
+        mostra_aviso(trf("Blocos {0} ativos", tr(nomes[global.cor_ativa])), 2);
     }
 }
 

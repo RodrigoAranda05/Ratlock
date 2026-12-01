@@ -22,6 +22,10 @@ solta = function()
     global.tem_chave = false;
     x = p.x + p.w / 2 + p.face * 5 - 3;
     y = p.y + 1;
+    // encostado na parede, a chave nasceria dentro dela e ficaria presa no ar: traz para perto do rato
+    var tenta = 0;
+    while (tile_sobreposto(self, solido_rato) != undefined && tenta < 12) { x -= p.face; tenta++; }
+    if (tile_sobreposto(self, solido_rato) != undefined) { x = p.x + p.w / 2 - 3; y = p.y + p.h - h - 1; }
     velh = global.teclas.baixo ? p.face * 15 : p.face * 62;
     velv = global.teclas.baixo ? 0 : -190;
     tempo_livre = 0;
@@ -67,6 +71,8 @@ atualiza = function()
         // vento das ventoinhas: empurra a chave igual empurra o rato (e soma as correntes num cruzamento)
         aplica_vento(self);
         velv = min(velv + 900 * DT, 400);
+        // presa dentro de um bloco (não devia acontecer): volta para o lugar dela em vez de ficar parada no ar
+        if (tile_sobreposto(self, solido_rato) != undefined) { volta(); return; }
         if (move_x_grade(self, velh * DT, solido_rato)) velh = 0;
         if (move_y_grade(self, velv * DT, solido_rato, true)) { if (velv > 0) velh = 0; velv = 0; }
         // em cima de um botão ela fica parada fazendo peso: o relógio de 12 s não corre
@@ -100,6 +106,7 @@ atualiza = function()
         global.tem_chave = true;
         tempo_livre = 0;
         toca_som("snd_chave");
+        efeito_chave(x + 3, y + 3);
         // o caçador dispara quando alguém pega a chave
         with (obj_inimigo)
         {

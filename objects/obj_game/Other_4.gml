@@ -3,6 +3,7 @@
 // aqui montamos a grade de colisão e as listas a partir delas.
 
 ajusta_tela();
+corte_cam = [-1, -1, -1, -1];     // room nova: o corte do que fica fora da tela é refeito no fim do passo
 if (global.trans.fase == "espera") { global.trans.fase = "entra"; global.trans.t = 1; }      // room nova aberta (menu, criador ou fase): clareia
 
 // fase do criador: cria as instâncias a partir da grade antes de montar o resto

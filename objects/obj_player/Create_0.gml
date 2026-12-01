@@ -52,6 +52,7 @@ tempo_queda = 0;        // só desenho: tempo caindo (quadros da queda)
 escondido = false;      // dentro de um barril
 tempo_anim = 0;
 tempo_largou_cano = 0;            // tempo depois de soltar o cano
+saiu_pelo_topo = false;           // saiu pelo topo do cano com W apertado (não reagarra até soltar o W)
 tempo_duto = 0;           // tempo antes de poder usar outro duto
 duto_atual = noone;
 teleporte = undefined;  // struct {tempo, destino, meio} enquanto atravessa um duto
@@ -65,6 +66,7 @@ tecla_esq = false;
 pulo_apertou = false;           // apertou agora (pressionado)
 pulo_segurando = false;      // segurando o pulo (controla a altura)
 tecla_baixo = false;
+cima_teclado = false;
 agarra_apertou = false;           // E: agarrar / soltar o cano
 roi_segurando = false;           // Q: roer cabo (segurando)
 solta_apertou = false;           // G: soltar / lançar a chave
@@ -92,10 +94,26 @@ pega_input = function()
     pulo_apertou = keyboard_check_pressed(vk_space) or keyboard_check_pressed(ord("W")) or keyboard_check_pressed(vk_up);
     pulo_segurando = keyboard_check(vk_space) or keyboard_check(ord("W")) or keyboard_check(vk_up);
     tecla_cima = keyboard_check(ord("W")) or keyboard_check(vk_up);
+    cima_teclado = tecla_cima;      // só o W/seta do teclado agarra o cano sozinho no ar (no controle, só o X/□ agarra)
     tecla_baixo = keyboard_check(ord("S")) or keyboard_check(vk_down);
     agarra_apertou = keyboard_check_pressed(ord("E"));
     roi_segurando = keyboard_check(ord("Q"));
     solta_apertou = keyboard_check_pressed(ord("G"));
+    // controle (Xbox / PlayStation): analógico esquerdo ou direcional anda; A/✕ pula; X/□ agarra o cano;
+    // segurar B/○ rói o cabo; Y/△ solta a chave. Para cima no analógico sobe o cano (não pula).
+    if (global.pad >= 0)
+    {
+        var _px = pad_x(), _py = pad_y();
+        tecla_dir = tecla_dir || _px > PAD_ZONA;
+        tecla_esq = tecla_esq || _px < -PAD_ZONA;
+        tecla_cima = tecla_cima || _py < -0.5;
+        tecla_baixo = tecla_baixo || _py > 0.5;
+        pulo_apertou = pulo_apertou || pad_apertou(gp_face1);
+        pulo_segurando = pulo_segurando || pad_botao(gp_face1);
+        agarra_apertou = agarra_apertou || pad_apertou(gp_face3);
+        roi_segurando = roi_segurando || pad_botao(gp_face2);
+        solta_apertou = solta_apertou || pad_apertou(gp_face4);
+    }
 
     // o resto do jogo (chave, menus) lê as mesmas entradas
     global.teclas.dir = tecla_dir; global.teclas.esq = tecla_esq; global.teclas.cima = pulo_segurando; global.teclas.baixo = tecla_baixo;
@@ -123,11 +141,6 @@ agarra_cipo = function()
     move_x_grade(self, col_cipo * TL + (TL - w) / 2 - x, solido_rato);
 }
 
-// no chão?
-checa_chao = function()
-{
-    chao = (tile_sobreposto({x: x, y: y + 1, w: w, h: h}, solido_rato) != undefined) || (desce_plat <= 0 && plat_sob(self));
-}
 
 // y da superfície da água (poça) em que o rato está, ou -1 se não está na água
 na_agua = false;
@@ -149,6 +162,17 @@ checa_agua = function()
     na_agua = (_ag != -1);
 }
 ultima_agua = 0;
+
+// nadando: a parte de cima do corpo está embaixo da superfície (lago de 2+ tiles).
+// Numa poça rasa de 1 tile o rato em pé fica com a cabeça para fora e só anda nela, como antes.
+nadando = false;
+tempo_bracada = 0;
+esta_nadando = function()
+{
+    var _cx = x + w / 2, _py = y + 6;
+    var _s = superficie_agua(_cx, _py);
+    return (_s != -1 && _py > _s);
+}
 
 linha_agua = function()
 {
@@ -253,7 +277,8 @@ alterna_agarrar = function()
         return;
     }
     if (global.tem_chave || !no_cipo || tempo_largou_cano > 0) return;
-    if (agarra_apertou || (tecla_cima && !chao && velv >= 0)) agarra_cipo();
+    if (!tecla_cima) saiu_pelo_topo = false;
+    if (agarra_apertou || (cima_teclado && !chao && velv >= 0 && !saiu_pelo_topo)) agarra_cipo();
 }
 
 // ---------- morrer, espinhos e dutos (antes ficavam no obj_game) ----------
@@ -275,6 +300,7 @@ morre = function()
     morto = true; tempo_morte = 0; velv = 0; velh = 0; escalando = 0; roendo = 0;
     global.mortes++; global.mortes_fase++; global.piscada = 0.5;
     toca_som("snd_morte");
+    treme(0.8);
     // explosão em 8 direções (estilo celeste): o rato some e viram pedaços
     var cx_e = x + w / 2, cy_e = y + h / 2;
     morte_particulas = [];
@@ -322,7 +348,7 @@ verifica_dutos = function()
     {
         teleporte = {tempo: 0, destino: duto_perto.destino, meio: false};
         escalando = 0; velh = 0; velv = 0;
-        faiscas(duto_perto.x, duto_perto.y, 8);
+        efeito_duto(duto_perto.x, duto_perto.y);
         toca_som("snd_duto", 0.8);
     }
 }
@@ -359,7 +385,7 @@ estado_teleporte = function()
         y = (_teto && !solido_rato(_dc, _dl + 1)) ? _dl * TL : (_dl + 1) * TL - h;
         velh = 0; velv = 0;
         duto_atual = q.destino; tempo_duto = 0.5;
-        faiscas(q.destino.x, q.destino.y, 10);
+        efeito_duto(q.destino.x, q.destino.y);
     }
     if (q.tempo >= 0.5) teleporte = undefined;
 }
@@ -384,9 +410,9 @@ estado_escalando = function()
     chao = gnd;
     if (!no_cipo) { escalando = 0; return false; }
     if (ax != 0) face = ax;
-    if (keyboard_check_pressed(vk_space))
+    if (keyboard_check_pressed(vk_space) || pad_apertou(gp_face1))
     {
-        // pulo para fora do cano
+        // pulo para fora do cano (espaço ou A/✕ no controle)
         velh = ax * 130; velv = -260; escalando = 0; tempo_largou_cano = 0.25;
         return false;
     }
@@ -397,13 +423,32 @@ estado_escalando = function()
     if (d > 0 && gnd) { escalando = 0; return false; }
     if (d < 0 && !tile_escalavel(col_cipo, floor((y + h - 6) / TL)))
     {
-        // chegou no topo do cano: um pulinho para subir na borda
+        // chegou no topo do cano. Com teto logo acima não tem para onde subir: fica parado agarrado
+        // (antes ele dava o pulinho, batia no teto, caía, agarrava de novo e ficava entrando e saindo)
+        if (tile_sobreposto({x: x, y: y - 6, w: w, h: h}, solido_rato) != undefined) return true;
+        // com espaço: um pulinho para subir na borda
         velh = ax * 80; velv = -170; escalando = 0; tempo_largou_cano = 0.2;
+        saiu_pelo_topo = true;          // segurando W, não agarra de novo sozinho até soltar a tecla
         return false;
     }
+    // subir/descer e ir para os lados: saindo da frente do cano (pela ponta de baixo ou pelo lado), ele solta
     if (d != 0) move_y_grade(self, d * 70 * DT, solido_rato);
-    if (ax != 0) move_x_grade(self, ax * 50 * DT, solido_rato);
+    // (zona morta: o analógico do controle um pouquinho de lado não tira o rato do cano)
+    var _ax_forte = (tecla_dir - tecla_esq);
+    if (usando_controle() && global.pad >= 0 && !gamepad_button_check(global.pad, gp_padl) && !gamepad_button_check(global.pad, gp_padr) && abs(gamepad_axis_value(global.pad, gp_axislh)) < 0.55) _ax_forte = 0;
+    if (_ax_forte != 0) move_x_grade(self, _ax_forte * 50 * DT, solido_rato);
+    if (!cano_no_corpo(floor((x + w / 2) / TL), y)) { escalando = 0; tempo_largou_cano = 0.2; return false; }
     return true;
+}
+
+// o corpo do rato (com o topo em _yy) fica na frente de um cano na coluna _col?
+cano_no_corpo = function(_col, _yy)
+{
+    for (var j = floor((_yy + 6) / TL); j <= floor((_yy + h - 1) / TL); j++)
+    {
+        if (tile_escalavel(_col, j)) return true;
+    }
+    return false;
 }
 
 // ---------- física normal (andar, pular, vento, gravidade) ----------
@@ -453,7 +498,8 @@ aplica_velocidade = function()
         toca_som("snd_passo", 0.3, 0.9 + random(0.2));
     ultimo_passo = _quadro;
 
-    var tv = escondido ? 0 : ax * max_velh;
+    nadando = esta_nadando();
+    var tv = escondido ? 0 : ax * max_velh * (nadando ? 0.65 : 1);
     // atrito: soltar a direção no chão escorrega um pouquinho (derrapada); virar ou acelerar responde rápido
     var _taxa = chao ? ((ax == 0) ? 11 : 20) : 10;
     velh += (tv - velh) * min(1, DT * _taxa);
@@ -472,7 +518,23 @@ aplica_velocidade = function()
     if (pulo_apertou) buffer_pulo = 0.12;
     buffer_pulo -= DT;
     tempo_coyote = chao ? 0.1 : tempo_coyote - DT;
-    if (buffer_pulo > 0 && tempo_coyote > 0 && !escondido)
+    tempo_bracada -= DT;
+    if (nadando)
+    {
+        // nadando: cada pulo é uma braçada para cima; perto da superfície a braçada pula para fora d'água
+        if (buffer_pulo > 0 && tempo_bracada <= 0)
+        {
+            var _sup = superficie_agua(x + w / 2, y + 6);
+            if (_sup != -1 && y + 6 - _sup < 12) velv = global.tem_chave ? -195 : pulo_forca;
+            else velv = min(velv, -150);
+            toca_som("snd_agua", 0.35, 1.2 + random(0.2));
+            bolha_agua(x + w / 2, y + h - 2); bolha_agua(x + w / 2 - face * 3, y + h - 4);
+            esc_x = 0.85; esc_y = 1.15;
+            buffer_pulo = 0; tempo_coyote = 0; tempo_bracada = 0.2;
+        }
+        tempo_impulso = 0.3;     // a braçada não é cortada ao soltar o botão
+    }
+    else if (buffer_pulo > 0 && tempo_coyote > 0 && !escondido)
     {
         velv = global.tem_chave ? -195 : pulo_forca;
         toca_som("snd_pulo", 0.7, global.tem_chave ? 0.85 : 1);
@@ -489,7 +551,15 @@ aplica_velocidade = function()
     // vento das ventoinhas (scr_colisao: as correntes que se cruzam no tile se somam)
     aplica_vento(self);
 
-    velv = min(velv + grav * DT, max_velv);
+    if (nadando)
+    {
+        // dentro d'água: afunda devagar; segurando o pulo, sobe nadando; quem cai de cima é freado pela água
+        var _alvo = pulo_segurando ? -70 : 45;
+        if (velv > 75) velv += (75 - velv) * min(1, DT * 8);
+        velv = (velv < _alvo) ? min(_alvo, velv + 300 * DT) : max(_alvo, velv - 300 * DT);
+        if (random(1) < DT * 2) bolha_agua(x + w / 2 + face * 4, y + 3);   // bolhinhas de vez em quando
+    }
+    else velv = min(velv + grav * DT, max_velv);
 }
 
 movimento = function()

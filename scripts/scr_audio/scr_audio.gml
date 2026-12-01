@@ -7,7 +7,7 @@
 
 function inicia_audio()
 {
-    global.config = {musica: 0.7, sons: 0.8, tela: false, flash: true, res: 0};
+    global.config = {musica: 0.7, sons: 0.8, tela: false, flash: true, res: 0, fps: false, particulas: true, nome: "Jogador", lingua: ""};
     global.mus = {h: -1, nome: "", velho: -1, velho_t: 0, vol: -1};
 }
 
@@ -18,6 +18,10 @@ function carrega_config()
     global.config.sons = clamp(ini_read_real("config", "sons", 0.8), 0, 1);
     global.config.tela = (ini_read_real("config", "tela", 0) == 1);
     global.config.flash = (ini_read_real("config", "flash", 1) == 1);
+    global.config.fps = (ini_read_real("config", "fps", 0) == 1);
+    global.config.particulas = (ini_read_real("config", "particulas", 1) == 1);
+    global.config.nome = ini_read_string("config", "nome", "Jogador");
+    global.config.lingua = ini_read_string("config", "lingua", "");
     var rw = ini_read_real("config", "res_w", -1);
     ini_close();
     monta_resolucoes();
@@ -26,6 +30,9 @@ function carrega_config()
     for (var q = 0; q < array_length(global.resolucoes); q++) { if (global.resolucoes[q][0] == rw) global.config.res = q; }
     window_set_fullscreen(global.config.tela);
     aplica_resolucao();
+    // língua: na primeira vez, a do sistema (scr_lingua)
+    if (global.config.lingua == "") global.config.lingua = lingua_do_sistema();
+    lingua_aplica(global.config.lingua);
 }
 
 // tamanhos de janela oferecidos: múltiplos inteiros da fase 22x12 (352x192), só os que cabem na tela.
@@ -56,6 +63,10 @@ function grava_config()
     ini_write_real("config", "sons", global.config.sons);
     ini_write_real("config", "tela", global.config.tela ? 1 : 0);
     ini_write_real("config", "flash", global.config.flash ? 1 : 0);
+    ini_write_real("config", "fps", global.config.fps ? 1 : 0);
+    ini_write_real("config", "particulas", global.config.particulas ? 1 : 0);
+    ini_write_string("config", "nome", global.config.nome);
+    ini_write_string("config", "lingua", global.config.lingua);
     ini_write_real("config", "res_w", global.resolucoes[clamp(global.config.res, 0, array_length(global.resolucoes) - 1)][0]);
     ini_close();
 }
@@ -85,6 +96,7 @@ function musica_alvo()
 {
     if (global.config.musica <= 0.001) return "";
     if (global.estado == "play" || global.estado == "clear") return "snd_musica_jogo";
+    if (variable_global_exists("volta_para_pausa") && global.volta_para_pausa) return "snd_musica_jogo";      // configurações abertas pela pausa: segue a música da fase
     return "snd_musica_menu";
 }
 

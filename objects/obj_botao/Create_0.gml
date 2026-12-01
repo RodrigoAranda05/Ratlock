@@ -47,4 +47,5 @@ atualiza = function()
     pronto = false;
     tempo_volta = tempo_para_voltar;
     global.cor_pendente = (global.cor_ativa == cor) ? -2 : cor;
+    efeito_botao(coluna * TL + 8, linha * TL + 13, [0xe5484d, 0x3b82f6, 0x22c55e, 0xeab308][cor]);
 }

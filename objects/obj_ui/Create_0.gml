@@ -4,53 +4,14 @@
 
 if (instance_number(obj_ui) > 1) { instance_destroy(); exit; }
 persistent = true;
+window_set_cursor(cr_none);         // o jogo desenha a própria setinha (desenha_cursor_mouse)
 depth = -10000;
 
 #region menus e cheats
 
 // As listas rolam: só aparecem LINHAS_FASE linhas de fases e LINHAS_MUNDO linhas de mundos por vez,
 // e a rolagem acompanha o cursor. Funciona com qualquer quantidade de fases/mundos.
-#macro COLUNAS_FASE 4
-#macro LINHAS_FASE 2
-#macro COLUNAS_MUNDO 2
-#macro LINHAS_MUNDO 3
 
-celula_fase = function(_n)
-{
-    return [25 + (_n % COLUNAS_FASE) * 110, 74 + (floor(_n / COLUNAS_FASE) - global.fase_rolagem) * 92];
-}
-
-celula_mundo = function(_n)
-{
-    return [28 + (_n % COLUNAS_MUNDO) * 226, 40 + (floor(_n / COLUNAS_MUNDO) - global.mundo_rolagem) * 74];
-}
-
-// deixa a linha do cursor dentro da janela de rolagem
-ajusta_rolagem = function()
-{
-    var lin = floor(global.fase_cursor / COLUNAS_FASE);
-    if (lin < global.fase_rolagem) global.fase_rolagem = lin;
-    if (lin >= global.fase_rolagem + LINHAS_FASE) global.fase_rolagem = lin - LINHAS_FASE + 1;
-    var lm = floor(global.mundo_cursor / COLUNAS_MUNDO);
-    if (lm < global.mundo_rolagem) global.mundo_rolagem = lm;
-    if (lm >= global.mundo_rolagem + LINHAS_MUNDO) global.mundo_rolagem = lm - LINHAS_MUNDO + 1;
-}
-
-// setinha de "tem mais para cima/baixo": _dir -1 aponta para cima, 1 para baixo
-desenha_seta_rolagem = function(_x, _y, _dir)
-{
-    for (var k = 0; k < 4; k++)
-    {
-        var larg = 1 + k * 2;
-        var yy = (_dir < 0) ? _y + k : _y + 3 - k;
-        desenha_rect(_x - floor(larg / 2), yy, larg, 1, 0xffd84a);
-    }
-}
-
-moldura = function(_x, _y, _w, _h)
-{
-    desenha_moldura(_x, _y, _w, _h);
-}
 
 titulo = function(_s, _y, _c, _z)
 {
@@ -62,21 +23,35 @@ objetivos = function(_L)
     var t3 = "";
     if (_L.objetivo3 == "cabo") t3 = "Sem roer cabos";
     else if (_L.objetivo3 == "chave") t3 = "Sem soltar a chave";
-    else t3 = "Em até " + string(round(_L.tempo_par * 0.65)) + "s";
-    return ["Sem morrer", "Em até " + string(_L.tempo_par) + "s", t3];
+    else t3 = trf("Em até {0}s", round(_L.tempo_par * 0.65));
+    return ["Sem morrer", trf("Em até {0}s", _L.tempo_par), t3];
+}
+
+// opções da tela inicial: EXTRAS só aparece depois de zerar o jogo (ou com os cheats ligados)
+menu_itens = function()
+{
+    if (todas_fases_completas() || global.cheat) return ["JOGAR", "EXTRAS", "OPÇÕES", "CRÉDITOS", "SAIR"];
+    return ["JOGAR", "OPÇÕES", "CRÉDITOS", "SAIR"];
+}
+
+// "foto" de todos os cursores dos menus: se mudou depois da tecla, toca o som de mover
+cursores_menu = function()
+{
+    return string(global.sair_op) + "|" + string(global.sair_confirma) + "|" + string(global.menu_cursor) + "|" + string(global.fase_cursor) + "|"
+        + string(global.cfg_cursor) + "|" + string(global.des_cursor) + "|" + string(global.ext_cursor);
 }
 
 // toca os sons do menu em volta da lógica de tecla_menu_base
 tecla_menu = function(_k)
 {
     var tela = global.estado;
-    var antes = global.sair_op * 1000000000 + global.sair_confirma * 3000000000 + global.menu_cursor + global.mundo_cursor * 100 + global.fase_cursor * 10000 + global.cfg_cursor * 1000000 + global.des_cursor * 100000000;
-    var bloq = (tela == "worlds" && !mundo_liberado(global.mundo_cursor)) || (tela == "select" && fases_do_mundo(global.mundo_sel)[global.fase_cursor] > fases_liberadas());
+    var antes = cursores_menu();
+    var bloq = (tela == "select" && global.fase_cursor > fases_liberadas());
     tecla_menu_base(_k);
-    if (tela != "title" && tela != "worlds" && tela != "select" && tela != "stats" && tela != "config" && tela != "desafio" && tela != "rank") return;
+    if (tela != "title" && tela != "select" && tela != "stats" && tela != "config" && tela != "desafio" && tela != "rank" && tela != "controles" && tela != "extras") return;
     if (_k == "ok") { if (bloq) toca_som("snd_pouso", 0.6, 0.7); else toca_som("snd_menu_ok"); }
     else if (_k == "esc") toca_som("snd_menu_volta");
-    else if (_k != "r" && antes != global.sair_op * 1000000000 + global.sair_confirma * 3000000000 + global.menu_cursor + global.mundo_cursor * 100 + global.fase_cursor * 10000 + global.cfg_cursor * 1000000 + global.des_cursor * 100000000) toca_som("snd_menu_move");
+    else if (_k != "r" && antes != cursores_menu()) toca_som("snd_menu_move");
 }
 
 tecla_menu_base = function(_k)
@@ -131,24 +106,45 @@ tecla_menu_base = function(_k)
     if (tela == "title")
     {
         if (_k == "esc") { global.sair_confirma = true; global.sair_op = 1; }
-        else if (_k == "up") global.menu_cursor = (global.menu_cursor + 5) % 6;
-        else if (_k == "down") global.menu_cursor = (global.menu_cursor + 1) % 6;
+        var nit = array_length(menu_itens());
+        if (_k == "up") global.menu_cursor = (global.menu_cursor + nit - 1) % nit;
+        else if (_k == "down") global.menu_cursor = (global.menu_cursor + 1) % nit;
         else if (_k == "ok")
         {
-            if (global.menu_cursor == 0) global.estado = "worlds";
-            else if (global.menu_cursor == 1) { global.des_cursor = 0; global.estado = "desafio"; }
-            else if (global.menu_cursor == 2) { global.modo = "normal"; vai_para(rm_criador, "lista_custom"); }
-            else if (global.menu_cursor == 3) global.estado = "stats";
-            else if (global.menu_cursor == 4) { global.cfg_cursor = 0; global.estado = "config"; }
+            var op = menu_itens()[clamp(global.menu_cursor, 0, nit - 1)];
+            // JOGAR: direto na escolha de fase (não tem mais a tela de mundos), na primeira fase ainda sem estrela
+            if (op == "JOGAR") { global.fase_cursor = fase_inicial_escolha(); global.sel_rol = -99999; global.estado = "select"; }
+            // EXTRAS: tela com o modo desafio e o criador de fases
+            // (só aparece no menu depois de zerar o jogo, ou com os cheats ligados)
+            else if (op == "EXTRAS") { global.ext_cursor = 0; global.estado = "extras"; }
+            // (a tela de estatísticas saiu do menu)
+            else if (op == "OPÇÕES") { global.cfg_cursor = 0; global.estado = "config"; }
+            else if (op == "CRÉDITOS") { global.estado = "creditos"; }
             else { global.sair_confirma = true; global.sair_op = 1; }
         }
+    }
+    else if (tela == "creditos")
+    {
+        if (_k == "esc" || _k == "ok") global.estado = "title";
+        return;
+    }
+    else if (tela == "extras")
+    {
+        if (_k == "left" || _k == "right" || _k == "up" || _k == "down") global.ext_cursor = 1 - global.ext_cursor;
+        else if (_k == "esc") { global.menu_cursor = 1; global.estado = "title"; }      // (EXTRAS é o 2º do menu)
+        else if (_k == "ok")
+        {
+            if (global.ext_cursor == 0) { global.des_cursor = 0; global.estado = "desafio"; }
+            else { global.modo = "normal"; vai_para(rm_criador, "lista_custom", true); }
+        }
+        return;
     }
     else if (tela == "config")
     {
         var c = global.cfg_cursor;
         if (_k == "up" || _k == "down")
         {
-            global.cfg_cursor = (c + ((_k == "up") ? 6 : 1)) % 7;
+            global.cfg_cursor = (c + ((_k == "up") ? 11 : 1)) % 12;
             global.cfg_confirma = false;
         }
         else if ((_k == "left" || _k == "right") && c < 2)
@@ -181,27 +177,55 @@ tecla_menu_base = function(_k)
             global.config.flash = !global.config.flash;
             grava_config();
         }
-        else if (_k == "ok" && c == 5)
+        else if ((_k == "left" || _k == "right" || _k == "ok") && c == 5)
+        {
+            global.config.particulas = !global.config.particulas;
+            grava_config();
+        }
+        else if ((_k == "left" || _k == "right" || _k == "ok") && c == 6)
+        {
+            global.config.fps = !global.config.fps;
+            grava_config();
+        }
+        else if ((_k == "left" || _k == "right" || _k == "ok") && c == 7)
+        {
+            // língua: troca na hora (refaz a fonte) e guarda
+            var ls = linguas_lista();
+            var nl = array_length(ls);
+            var li = (lingua_indice(global.lingua) + ((_k == "left") ? nl - 1 : 1)) % nl;
+            global.config.lingua = ls[li].c;
+            lingua_aplica(global.config.lingua);
+            grava_config();
+        }
+        else if (_k == "ok" && c == 8)
+        {
+            // nome do jogador: começa a digitar (o le_teclado cuida das teclas enquanto isso)
+            global.cfg_nome_edit = true;
+            global.cfg_nome_antes = global.config.nome;
+            keyboard_string = global.config.nome;
+        }
+        else if (_k == "ok" && c == 9) { global.estado = "controles"; }
+        else if (_k == "ok" && c == 10)
         {
             if (global.cfg_confirma) { apaga_progresso(); global.cfg_confirma = false; mostra_aviso("Progresso apagado", 2.5); }
             else global.cfg_confirma = true;
         }
-        else if ((_k == "ok" && c == 6) || _k == "esc") { grava_config(); global.cfg_confirma = false; if (global.volta_para_pausa) { global.volta_para_pausa = false; global.estado = "play"; global.pausa = true; } else global.estado = "title"; }
+        else if ((_k == "ok" && c == 11) || _k == "esc") { grava_config(); global.cfg_confirma = false; if (global.volta_para_pausa) { global.volta_para_pausa = false; global.estado = "play"; global.pausa = true; } else global.estado = "title"; }
     }
     else if (tela == "desafio")
     {
         if (_k == "up") global.des_cursor = (global.des_cursor + 2) % 3;
         else if (_k == "down") global.des_cursor = (global.des_cursor + 1) % 3;
-        else if (_k == "esc") global.estado = "title";
+        else if (_k == "esc") { global.ext_cursor = 0; global.estado = "extras"; }
         else if (_k == "ok")
         {
             if (global.des_cursor == 0) inicia_fase(0, "challenge");
             else if (global.des_cursor == 1)
             {
-                if (todas_fases_completas()) { global.rank_pos = -1; global.estado = "rank"; }
-                else { mostra_aviso("Zere todas as fases para abrir o ranking", 2.5); toca_som("snd_pouso", 0.6, 0.7); }
+                // (sem trava: a tela EXTRAS já só aparece depois de zerar)
+                global.rank_pos = -1; global.estado = "rank";
             }
-            else global.estado = "title";
+            else { global.ext_cursor = 0; global.estado = "extras"; }
         }
     }
     else if (tela == "rank")
@@ -212,46 +236,21 @@ tecla_menu_base = function(_k)
     {
         if (_k == "ok" || _k == "esc") global.estado = "title";
     }
-    else if (tela == "worlds")
+    else if (tela == "controles")
     {
-        var n = array_length(global.mundos);
-        // o rato precisa chegar no mundo antes de andar para outro
-        if (global.mapa.anda && _k != "esc") return;
-        // o mapa é um caminho: esquerda/cima voltam um mundo, direita/baixo avançam
-        if (_k == "left" || _k == "up") global.mundo_cursor = max(0, global.mundo_cursor - 1);
-        else if (_k == "right" || _k == "down") global.mundo_cursor = min(n - 1, global.mundo_cursor + 1);
-        else if (_k == "ok")
-        {
-            if (mundo_liberado(global.mundo_cursor))
-            {
-                global.mundo_sel = global.mundo_cursor;
-                var l = fases_do_mundo(global.mundo_cursor);
-                var k = -1;
-                for (var i = 0; i < array_length(l); i++)
-                {
-                    var a = global.save.estrelas[l[i]];
-                    if (k < 0 && a[0] + a[1] + a[2] == 0) k = i;
-                }
-                var liberadas = 0;
-                for (var i = 0; i < array_length(l); i++) { if (l[i] <= fases_liberadas()) liberadas++; }
-                global.fase_cursor = max(0, min((k < 0) ? 0 : k, liberadas - 1));
-                global.estado = "select";
-            }
-        }
-        else if (_k == "esc") global.estado = "title";
+        if (_k == "ok" || _k == "esc") global.estado = "config";
     }
     else if (tela == "select")
     {
-        var l = fases_do_mundo(global.mundo_sel);
-        var nl = array_length(l);
-        if (_k == "left") global.fase_cursor = max(0, global.fase_cursor - 1);
-        else if (_k == "right") global.fase_cursor = min(nl - 1, global.fase_cursor + 1);
+        // escolha de fase em cartões (estilo Alien Escape): todas as fases numa fileira só
+        var nl = array_length(global.fases);
+        if (_k == "left" || _k == "up") global.fase_cursor = max(0, global.fase_cursor - 1);
+        else if (_k == "right" || _k == "down") global.fase_cursor = min(nl - 1, global.fase_cursor + 1);
         else if (_k == "ok")
         {
-            var fi = l[global.fase_cursor];
-            if (fi <= fases_liberadas()) inicia_fase(fi, "normal");
+            if (global.fase_cursor <= fases_liberadas()) inicia_fase(global.fase_cursor, "normal");
         }
-        else if (_k == "esc") global.estado = "worlds";
+        else if (_k == "esc") global.estado = "title";
     }
 
     else if (tela == "clear")
@@ -263,9 +262,8 @@ tecla_menu_base = function(_k)
             else if (_k == "esc")
             {
                 if (global.modo == "teste" || global.modo == "custom") { sai_custom(); return; }
-                global.mundo_sel = global.info_fase.mundo;
-                global.mundo_cursor = global.mundo_sel;
-                global.fase_cursor = max(0, array_get_index(fases_do_mundo(global.mundo_sel), global.fase_atual));
+                global.fase_cursor = max(0, global.fase_atual);
+                global.sel_rol = -99999;
                 vai_para(rm_menu, "select");
             }
         }
@@ -313,22 +311,44 @@ cheat_faz = function(_a)
     var jogando = (global.estado == "play" || global.estado == "clear");
     var base = 0;
     if (jogando) base = global.fase_atual;
-    else if (global.estado == "select") base = fases_do_mundo(global.mundo_sel)[global.fase_cursor];
+    else if (global.estado == "select") base = global.fase_cursor;
     var d = (_a == "next") ? 1 : -1;
     var alvo = base;
     if (jogando) alvo = max(0, min(array_length(global.fases) - 1, base + d));
     inicia_fase(alvo, "normal");
 }
 
+tec_rep_dir = "";        // seta segurada nos menus (repetição)
+tec_rep_t = 0;
+tec_rep_n = 0;
 le_teclado = function()
 {
     if (global.estado == "lista_custom" || global.estado == "editor") return;     // o obj_criador cuida dessas telas
+    // digitando o nome do jogador (CONFIGURAÇÕES): as letras vão para o nome; Enter confirma, Esc desfaz
+    if (global.estado == "config" && global.cfg_nome_edit)
+    {
+        if (string_length(keyboard_string) > 16) keyboard_string = string_copy(keyboard_string, 1, 16);
+        global.config.nome = keyboard_string;
+        if (keyboard_check_pressed(vk_enter) || pad_apertou(gp_face1))
+        {
+            global.config.nome = nome_jogador();
+            global.cfg_nome_edit = false;
+            grava_config();
+            toca_som("snd_menu_ok");
+        }
+        else if (keyboard_check_pressed(vk_escape) || pad_apertou(gp_face2))
+        {
+            global.config.nome = global.cfg_nome_antes;
+            global.cfg_nome_edit = false;
+            toca_som("snd_menu_volta");
+        }
+        return;
+    }
     // fase-cubo: Tab abre o cubo inteiro; aberto, ele usa o teclado todo
     if (global.estado == "play" && !global.pausa && room != rm_menu && cubo_ativo() && instance_exists(obj_player) && !transicao_saindo())
     {
         if (cubo_le_inspecao()) return;
     }
-    ajusta_rolagem();
     if (keyboard_check_pressed(vk_f1)) cheat_alterna();
     if (global.cheat)
     {
@@ -338,6 +358,18 @@ le_teclado = function()
         if (keyboard_check_pressed(ord("Y"))) { cheat_faz("key"); return; }
         if (keyboard_check_pressed(ord("U"))) { cheat_faz("win"); return; }
     }
+    // segurando a seta (ou WASD): repete depois de 0.32 s e vai acelerando (escolha de fase, listas, volume...)
+    var _kd = "";
+    if (keyboard_check(vk_left) || keyboard_check(ord("A"))) _kd = "left";
+    else if (keyboard_check(vk_right) || keyboard_check(ord("D"))) _kd = "right";
+    else if (keyboard_check(vk_up) || keyboard_check(ord("W"))) _kd = "up";
+    else if (keyboard_check(vk_down) || keyboard_check(ord("S"))) _kd = "down";
+    if (_kd != "" && _kd == tec_rep_dir)
+    {
+        tec_rep_t -= delta_time / 1000000;
+        if (tec_rep_t <= 0) { tecla_menu(_kd); tec_rep_n++; tec_rep_t = (tec_rep_n > 5) ? 0.09 : 0.13; }
+    }
+    else { tec_rep_dir = _kd; tec_rep_t = 0.32; tec_rep_n = 0; }
     if (keyboard_check_pressed(vk_up) || keyboard_check_pressed(ord("W"))) tecla_menu("up");
     if (keyboard_check_pressed(vk_down) || keyboard_check_pressed(ord("S"))) tecla_menu("down");
     if (keyboard_check_pressed(vk_left) || keyboard_check_pressed(ord("A"))) tecla_menu("left");
@@ -345,6 +377,19 @@ le_teclado = function()
     if (keyboard_check_pressed(vk_enter) || keyboard_check_pressed(vk_space) || keyboard_check_pressed(ord("E"))) tecla_menu("ok");
     if (keyboard_check_pressed(vk_escape)) tecla_menu("esc");
     if (keyboard_check_pressed(ord("R"))) tecla_menu("r");
+    // controle: no jogo só o Start/Options pausa; nos menus, direcional/analógico, A/✕ confirma, B/○ volta, Y/△ repete
+    if (global.pad >= 0)
+    {
+        var _jogando = (global.estado == "play" && !global.pausa && room != rm_menu);
+        if (!_jogando)
+        {
+            if (global.pad_menu != "") tecla_menu(global.pad_menu);
+            if (pad_apertou(gp_face1)) tecla_menu("ok");
+            if (pad_apertou(gp_face2)) tecla_menu("esc");
+            if (pad_apertou(gp_face4)) tecla_menu("r");
+        }
+        if (pad_apertou(gp_start)) tecla_menu("esc");
+    }
 }
 
 prev_ult = -1;
@@ -357,269 +402,192 @@ desenha_menus = function()
     if (tela == "title")
     {
         var tt = agora;
-        // véu escuro na esquerda (volta ao tamanho menor)
-        desenha_rect_alfa(0, 0, 220, VH, 0x05080f, 0.7);
-        desenha_rect_alfa(220, 0, 16, VH, 0x05080f, 0.3);
-        // --- lado direito: porta no chão, rato à direita da porta ---
-        var dx = 232, dy = 150;              // porta 3x (24x28 -> 72x84); mais à esquerda para caber o rato à direita
-        var rx = 370, ry = 234;              // rato: origem (10,20); pés em ry; ry=234 põe no chão
-        desenha_rect_alfa(dx + 4, 232, 64, 4, 0x000000, 0.4);
-        desenha_rect_alfa(rx - 26, 232, 52, 3, 0x000000, 0.35);
-        for (var q = 0; q < 3; q++)
-        {
-            desenha_rect_alfa(dx + q * 6, 232 - q * 2, 72 - q * 12, 2, 0xffd890, 0.14);
-        }
-        desenha_brilho(dx + 36, dy + 46, 60, 0.28 + 0.06 * sin(tt * 2));
-        draw_sprite_ext(spr_porta, 1, dx, dy, 3, 3, 0, c_white, 1);
-        // rato olhando para a porta (escala x negativa)
-        var passo = floor(tt * 7) % 4;
-        draw_sprite_ext(spr_rato_andando, passo, rx, ry, -3, 3, 0, c_white, 1);
-        // linhas de velocidade atrás do rato (à direita dele)
-        for (var k = 0; k < 3; k++)
-        {
-            var lxs = rx + 32 + k * 10 - ((floor(tt * 12) + k) % 3) * 3;
-            desenha_rect_alfa(lxs, 200 + k * 6, 12 - k * 2, 1, 0xdfe8ff, 0.5);
-        }
-        // chave dourada acima da porta
-        var kx = dx + 20 + sin(tt * 1.6) * 3;
-        var ky = 86 + cos(tt * 2.1) * 4;
-        desenha_brilho(kx + 8, ky + 8, 22, 0.5);
-        draw_sprite_ext(spr_chave, 0, kx, ky, 2, 2, sin(tt * 1.3) * 10 - 10, c_white, 1);
-        desenha_estrela(kx - 8, ky + 24, false);
-        desenha_estrela(kx + 36, ky + 2, false);
-        // morcegos voando
-        var mb = [[232, 36, 0.4], [300, 20, 0.55], [392, 60, 0.6], [232, 100, 0.45]];
-        for (var b = 0; b < 4; b++)
-        {
-            var bx = mb[b][0] + sin(tt * mb[b][2]) * 6;
-            var by = mb[b][1] + cos(tt * mb[b][2] * 1.3) * 4;
-            var fase = floor(tt * 3 + b) % 2;
-            desenha_morcego(bx, by, fase);
-        }
-        // logo: menor e bem à esquerda (dentro do véu escuro)
-        var escala = 0.32;
-        var lx = 2;
-        var ly = 10;
-        gpu_set_texfilter(true);
-        draw_sprite_ext(spr_logo, 0, lx, ly + sin(tt * 1.5) * 1.2, escala, escala, 0, c_white, 1);
-        gpu_set_texfilter(false);
-        // menu
+        // tela inicial no estilo do Moonleap: céu estrelado no meio da moldura de silhuetas,
+        // logo no centro e as opções embaixo, centralizadas (a escolhida em dourado)
+        desenha_fundo_coroa();
+        // (na passagem da abertura para o menu quem desenha o logo é a abertura, subindo do meio da tela)
+        if (!global.carregando) desenha_logo_jogo(VW / 2, 6 + sin(tt * 1.5) * 1.5, 84, 1);
         var cur = global.menu_cursor;
-        var itens = ["JOGAR", "MODO DESAFIO", "CRIAR FASES", "ESTATÍSTICAS", "CONFIGURAÇÕES", "SAIR"];
-        desenha_menu_home(14, 88, 22, itens, cur);
-        desenha_dicas(260, [["Setas", "escolher"], ["Enter", "confirmar"], ["Esc", "sair"]]);
+        var itens = menu_itens();
+        if (cur >= array_length(itens)) { cur = 0; global.menu_cursor = 0; }
+        // opções: a escolhida fica clara, entre barrinhas [ ] que deslizam até ela com um quique;
+        // as outras ficam num lilás apagado (o mesmo estilo de todas as telas de menu)
+        var passo_m = 13, y0_m = 100;
+        var an = desenha_barrinhas("title", VW / 2, y0_m + cur * passo_m, max(largura_texto(itens[cur], 12) / 2 + 22, 44));
+        for (var k = 0; k < array_length(itens); k++)
+        {
+            var sel = (k == cur);
+            var yk = y0_m + k * passo_m - (sel ? sel_pulo(an) : 0);
+            desenha_texto(itens[k], VW / 2, yk, sel ? mistura_hex(COR_NSEL, COR_SEL, clamp(an.t * 2, 0, 1)) : COR_NSEL, "center", 12);
+        }
+        desenha_dicas(260, [["Esc", "sair"]]);
+        // versão do jogo no canto de baixo à esquerda (as dicas ficam à direita)
+        desenha_texto("V" + JOGO_VERSAO, 8, VH - 10, 0x5e5870, "left", 8);
         if (global.sair_confirma) desenha_popup_sair();
     }
     else if (tela == "stats")
     {
         desenha_stats();
     }
+    else if (tela == "creditos")
+    {
+        desenha_creditos();
+    }
     else if (tela == "config")
     {
-        desenha_fundo_menu_tela(0.74);
-        desenha_titulo_faixa("CONFIGURAÇÕES", "Áudio, vídeo e progresso");
-        var rot = ["Música", "Efeitos sonoros", "Tela cheia", "Resolução da janela", "Flashes de tela"];
-        for (var k = 0; k < 5; k++)
+        desenha_fundo_menu_tela(0.84);
+        var cf = global.config;
+        var rr = global.resolucoes[cf.res];
+        var liga = function(_b) { return _b ? "ligado" : "desligado"; };
+        var cor_on = function(_b) { return _b ? 0x4ade80 : 0x5e5870; };
+        var nome_txt = global.cfg_nome_edit ? cf.nome + ((floor(current_time / 400) % 2 == 0) ? "_" : " ") : nome_jogador();
+        var c = global.cfg_cursor;
+        desenha_cabecalho("opções");
+        // três grupos (som, tela, jogo) e embaixo as ações; a ordem é a mesma do cursor (0 a 11)
+        cfg_grupo("som", 54);
+        cfg_linha(66, "música", cf.musica, c == 0, "vol");
+        cfg_linha(79, "efeitos sonoros", cf.sons, c == 1, "vol");
+        cfg_grupo("tela", 95);
+        cfg_linha(107, "tela cheia", liga(cf.tela), c == 2, "lista", cor_on(cf.tela));
+        cfg_linha(120, "resolução da janela", string(rr[0]) + " x " + string(rr[1]), c == 3, "lista", 0xb9b2cc, cf.tela);
+        cfg_linha(133, "flashes de tela", liga(cf.flash), c == 4, "lista", cor_on(cf.flash));
+        cfg_linha(146, "partículas", liga(cf.particulas), c == 5, "lista", cor_on(cf.particulas));
+        cfg_linha(159, "mostrar fps", liga(cf.fps), c == 6, "lista", cor_on(cf.fps));
+        cfg_grupo("jogo", 175);
+        cfg_linha(187, "língua", linguas_lista()[lingua_indice(global.lingua)].n, c == 7, "fonte");
+        cfg_linha(200, "nome do jogador", nome_txt, c == 8, "lista", global.cfg_nome_edit ? COR_SEL : 0xb9b2cc);
+        cfg_linha(213, "controles", "", c == 9, "botao");
+        desenha_rect_alfa(CFG_X0, 223, CFG_X1 - CFG_X0, 1, 0xffffff, 0.08);
+        cfg_linha(233, global.cfg_confirma ? "apagar mesmo? (enter)" : "apagar progresso", "", c == 10, "botao");
+        cfg_linha(246, "voltar", "", c == 11, "botao");
+        if (global.cfg_nome_edit) desenha_dicas(256, [["Digite", "o nome"], ["Enter", "confirmar"], ["Esc", "cancelar"]]);
+        else desenha_dicas(256, [["Setas", "escolher e ajustar"], ["Enter", "alternar"], ["Esc", "voltar"]]);
+    }
+    else if (tela == "controles")
+    {
+        // tabela: o que faz à esquerda, a tecla (ou o botão do controle em uso) à direita, em grupos
+        desenha_fundo_menu_tela(0.86);
+        var pad = usando_controle();
+        var sub = pad ? ((global.entrada == "ps") ? "controle PlayStation" : "controle Xbox") : "teclado";
+        desenha_cabecalho("controles", tr(sub) + "  ·  " + tr("muda sozinho para o que você estiver usando"));
+        // k: tecla   p: botão do controle   t: texto
+        var linhas = [
+            ["#movimento"],
+            ["andar", ["k:A", "k:D", "t:ou", "k:Setas"], ["p:l", "t:ou", "p:dpad"]],
+            ["pular", ["k:Espaço", "t:ou", "k:W"], ["p:a"]],
+            ["subir e descer o cano", ["k:W", "k:S"], ["p:l", "t:cima / baixo"]],
+            ["descer da plataforma", ["k:S", "t:+", "k:Espaço"], ["t:baixo", "t:+", "p:a"]],
+            ["#ações"],
+            ["agarrar o cano", ["k:E"], ["p:x"]],
+            ["roer o cabo (segure)", ["k:Q"], ["p:b"]],
+            ["soltar a chave", ["k:G"], ["p:y"]],
+            ["#jogo"],
+            ["ver o cubo inteiro", ["k:Tab"], ["p:select"]],
+            ["pausa", ["k:Esc"], ["p:start"]],
+            ["reiniciar a fase", ["k:R"], ["t:pela pausa"]]
+        ];
+        var yy = 72;
+        for (var k = 0; k < array_length(linhas); k++)
         {
-            var yy = 44 + k * 26;
-            desenha_cartao(60, yy, 360, 22, global.cfg_cursor == k, false);
-            desenha_texto(rot[k], 74, yy + 11, 0xf3efe6, "left", 11, 140);
-            if (k < 2)
+            var lin_c = linhas[k];
+            if (string_char_at(lin_c[0], 1) == "#")
             {
-                var v = (k == 0) ? global.config.musica : global.config.sons;
-                desenha_slider(222, yy + 7, v, (k == 0) ? 0xb070ff : 0xffd84a);
-                desenha_texto(string(round(v * 100)) + "%", 410, yy + 11, 0xa9b4c4, "right", 9);
+                // título do grupo: dourado, com uma linha fininha até o fim da tabela
+                var nome_g = string_delete(lin_c[0], 1, 1);
+                desenha_texto(nome_g, 96, yy + 2, COR_GRUPO, "left", 9);
+                desenha_rect_alfa(100 + largura_texto(nome_g, 9), yy + 2, 384 - 100 - largura_texto(nome_g, 9), 1, COR_GRUPO, 0.3);
+                yy += 13;
+                continue;
             }
-            else if (k == 3)
+            desenha_texto(lin_c[0], 232, yy, COR_NSEL, "right", 10);
+            var toks = pad ? lin_c[2] : lin_c[1];
+            var xx = 248;
+            for (var q = 0; q < array_length(toks); q++)
             {
-                var rr = global.resolucoes[global.config.res];
-                desenha_texto(string(rr[0]) + " x " + string(rr[1]), 410, yy + 11, global.config.tela ? 0x7d8798 : 0xffd84a, "right", 11, 130);
+                var tipo = string_char_at(toks[q], 1), val = string_delete(toks[q], 1, 2);
+                if (tipo == "k")
+                {
+                    var wk = largura_texto(val, 8) + 10;
+                    desenha_painel(xx, yy - 6, wk, 12, 0.9, 0x5a4f6e);
+                    desenha_texto(val, xx + wk / 2, yy + 0.5, COR_SEL, "center", 8);
+                    xx += wk + 4;
+                }
+                else if (tipo == "p") xx += desenha_botao_pad(xx, yy, val) + 4;
+                else
+                {
+                    desenha_texto(val, xx, yy + 0.5, 0x5e5870, "left", 8);
+                    xx += largura_texto(val, 8) + 5;
+                }
             }
-            else
-            {
-                var on = (k == 2) ? global.config.tela : global.config.flash;
-                desenha_texto(on ? "LIGADO" : "DESLIGADO", 410, yy + 11, on ? 0x4ade80 : 0x7d8798, "right", 11);
-            }
+            yy += 14;
         }
-        // ações finais: mesmo estilo do menu principal (losango dourado + sublinhado)
-        var acoes = [global.cfg_confirma ? "CONFIRMAR? (ENTER)" : "APAGAR PROGRESSO", "VOLTAR"];
-        desenha_menu_home(VW / 2 - 80, 188, 24, acoes, global.cfg_cursor - 5);
-        desenha_dicas(254, [["Setas", "escolher e ajustar"], ["Enter", "alternar"], ["Esc", "voltar"]]);
+        desenha_dicas(256, [["Enter", "voltar"], ["Esc", "voltar"]]);
+    }
+    else if (tela == "extras")
+    {
+        desenha_extras();
     }
     else if (tela == "desafio")
     {
-        desenha_fundo_menu_tela(0.7);
-        desenha_titulo_faixa("MODO DESAFIO", "Zere todas as fases em sequência");
-        // cena à direita: rato correndo, chave brilhando
-        desenha_rect_alfa(350, 232, 60, 3, 0x000000, 0.35);
-        desenha_brilho(380, 190, 70, 0.28 + 0.05 * sin(agora * 2));
-        draw_sprite_ext(spr_rato_andando, floor(agora * 7) % 4, 380, 234, 3, 3, 0, c_white, 1);
-        draw_sprite_ext(spr_chave, 0, 320, 90 + cos(agora * 2.1) * 4, 2, 2, sin(agora * 1.3) * 10 - 10, c_white, 1);
-        // informação à esquerda
-        var melhor = (global.save.desafio_tempo >= 0) ? formata_tempo(global.save.desafio_tempo) + "  (" + string(global.save.desafio_mortes) + " mortes)" : "ainda sem recorde";
-        desenha_texto("O tempo não para e cada morte conta.", 22, 68, 0xc8d3ea, "left", 10, 240);
-        desenha_texto("Seu melhor:", 22, 88, 0xa9b4c4, "left", 9, 240);
-        desenha_texto(melhor, 22, 98, 0xffd84a, "left", 11, 240);
-        desenha_texto("Corridas no ranking: " + string(array_length(global.rank)) + " / " + string(RANK_MAX), 22, 118, 0x9aa7bd, "left", 8, 240);
-        // menu de ações, estilo home
-        var acoes = ["INICIAR DESAFIO", (todas_fases_completas() ? "RANKING" : "~RANKING"), "VOLTAR"];
-        desenha_menu_home(22, 148, 22, acoes, global.des_cursor);
-        if (!todas_fases_completas()) desenha_texto("Zere todas as fases para abrir o ranking", 22, 226, 0x9aa7c0, "left", 8, 240);
+        desenha_fundo_menu_tela(0.84);
+        desenha_cabecalho("modo desafio");
+        // como funciona e o seu recorde (só leitura), depois as opções
+        desenha_texto("Zere todas as fases em sequência", VW / 2, 64, COR_NSEL, "center", 9);
+        desenha_texto("O tempo não para e cada morte conta.", VW / 2, 76, COR_NSEL, "center", 9);
+        var melhor = (global.save.desafio_tempo >= 0) ? formata_tempo(global.save.desafio_tempo) + "  (" + string(global.save.desafio_mortes) + " " + tr("mortes") + ")" : "ainda sem recorde";
+        var info = [
+            item_lista("Seu melhor", melhor, COR_SEL),
+            item_lista("ranking", string(array_length(global.rank)) + " / " + string(RANK_MAX), COR_SEL)
+        ];
+        desenha_itens_centro(info, -1, 98, 15, 10);
+        desenha_rect_alfa(VW / 2 - 80, 123, 160, 1, COR_SEL, 0.2);
+        var acoes = [item_lista("iniciar desafio"), item_lista("ranking"), item_lista("voltar")];
+        desenha_itens_centro(acoes, global.des_cursor, 142, 22);
         desenha_dicas(256, [["Setas", "escolher"], ["Enter", "confirmar"], ["Esc", "voltar"]]);
     }
     else if (tela == "rank")
     {
-        desenha_fundo_menu_tela(0.8);
-        desenha_titulo_faixa("RANKING", "Melhores corridas do modo desafio");
-        desenha_texto("TEMPO", 140, 52, 0x9aa7bd, "left", 8);
-        desenha_texto("MORTES", 270, 52, 0x9aa7bd, "left", 8);
-        desenha_texto("DATA", 408, 52, 0x9aa7bd, "right", 8);
+        // uma linha por jogador (a melhor corrida dele): posição, nome, tempo e mortes
+        desenha_fundo_menu_tela(0.84);
+        var itens = [];
         for (var k = 0; k < RANK_MAX; k++)
         {
-            var yy = 62 + k * 18;
-            var meu = (k == global.rank_pos);
-            var tem = (k < array_length(global.rank));
-            desenha_linha_rank(70, yy, 350, 16, k, meu);
-            var cor = meu ? 0x3a2600 : (tem ? 0xf3efe6 : 0x6c7790);
-            if (tem)
+            if (k < array_length(global.rank))
             {
-                desenha_texto(formata_tempo(global.rank[k].tempo), 140, yy + 8.5, cor, "left", 10);
-                desenha_texto(string(global.rank[k].mortes), 270, yy + 8.5, cor, "left", 10);
-                desenha_texto(global.rank[k].data, 408, yy + 8.5, cor, "right", 8);
+                var r = global.rank[k];
+                var it = item_lista(string(k + 1) + ". " + r.nome, formata_tempo(r.tempo) + "  ·  " + string(r.mortes) + " " + tr("mortes"), (k == 0) ? 0xffd84a : 0xf3efe6);
+                array_push(itens, it);
             }
-            else desenha_texto("---", 140, yy + 8.5, cor, "left", 10);
+            else array_push(itens, item_lista(string(k + 1) + ". ---", "", 0, true));
         }
-        desenha_texto("Ranking local. O ranking online (Steam) vem depois.", VW / 2, 247, 0x9aa7bd, "center", 8);
-        desenha_dicas(262, [["Enter", "voltar"]]);
+        var meu = global.rank_pos;
+        if (meu < 0) for (var k = 0; k < array_length(global.rank); k++) if (global.rank[k].nome == nome_jogador()) meu = k;
+        desenha_lista_centro("ranking", "modo desafio  ·  uma corrida por jogador (fica a melhor)", itens, meu, 74, 17);
+        desenha_dicas(256, [["Enter", "voltar"], ["Esc", "voltar"]]);
     }
-    else if (tela == "worlds")
-    {
-        var nm = array_length(global.mundos);
-        desenha_fundo_menu_tela(0.72);
-        desenha_titulo_faixa("MUNDOS", "Escolha uma ala da prisão");
-
-        // --- lista de mundos à esquerda, estilo da home ---
-        var rot = array_create(nm);
-        for (var k = 0; k < nm; k++)
-            rot[k] = (!mundo_liberado(k) ? "~" : "") + string(k + 1) + ". " + global.mundos[k].n;
-        desenha_menu_home(14, 72, 22, rot, global.mundo_cursor);
-
-        // --- detalhe do mundo escolhido à direita ---
-        var kc = global.mundo_cursor;
-        var liberado = mundo_liberado(kc);
-        var mc = global.mundos[kc];
-        var nf = array_length(fases_do_mundo(kc));
-        var feitas = mundo_feitas(kc);
-        var estrelas = mundo_estrelas(kc);
-        var est_max = nf * 3;
-        var qmax = mundo_queijos_max(kc);
-        var queijos = mundo_queijos(kc);
-
-        // painel escuro de detalhe, borda dourada fininha
-        var dx = 232, dy = 62, dw = 236, dh = 180;
-        desenha_rect_alfa(dx, dy, dw, dh, 0x0a0e1a, 0.86);
-        desenha_rect(dx, dy, dw, 1, 0xffd84a);
-        desenha_rect(dx, dy + dh - 1, dw, 1, 0xffd84a);
-        desenha_rect(dx, dy, 1, dh, 0xffd84a);
-        desenha_rect(dx + dw - 1, dy, 1, dh, 0xffd84a);
-        desenha_rect_alfa(dx + 1, dy + 1, dw - 2, 1, 0xffffff, 0.22);
-
-        if (liberado)
-        {
-            desenha_texto("MUNDO " + string(kc + 1), dx + 12, dy + 16, 0x9aa7bd, "left", 9, dw - 24);
-            desenha_texto(mc.n, dx + 12, dy + 34, 0xffd84a, "left", 16, dw - 24);
-            desenha_texto(mc.d, dx + 12, dy + 56, 0xc8d3ea, "left", 9, dw - 24);
-            // linhas de progresso
-            desenha_texto("Fases concluídas", dx + 12, dy + 86, 0xa9b4c4, "left", 9, dw - 24);
-            desenha_texto(string(feitas) + " / " + string(nf), dx + dw - 12, dy + 86, 0xf3efe6, "right", 11, 80);
-            desenha_rect(dx + 12, dy + 100, dw - 24, 3, 0x0a0a16);
-            desenha_rect(dx + 12, dy + 100, floor((dw - 24) * feitas / max(1, nf)), 3, 0x4ade80);
-
-            desenha_texto("Estrelas", dx + 12, dy + 114, 0xa9b4c4, "left", 9, dw - 24);
-            desenha_texto(string(estrelas) + " / " + string(est_max), dx + dw - 12, dy + 114, 0xf3efe6, "right", 11, 80);
-            desenha_rect(dx + 12, dy + 128, dw - 24, 3, 0x0a0a16);
-            desenha_rect(dx + 12, dy + 128, floor((dw - 24) * estrelas / max(1, est_max)), 3, 0xffd84a);
-
-            desenha_texto("Queijos", dx + 12, dy + 142, 0xa9b4c4, "left", 9, dw - 24);
-            desenha_texto(string(queijos) + " / " + string(qmax), dx + dw - 12, dy + 142, 0xf3efe6, "right", 11, 80);
-            desenha_rect(dx + 12, dy + 156, dw - 24, 3, 0x0a0a16);
-            desenha_rect(dx + 12, dy + 156, floor((dw - 24) * queijos / max(1, qmax)), 3, 0xf5a623);
-        }
-        else
-        {
-            desenha_texto("BLOQUEADO", dx + 12, dy + 16, 0x9aa7bd, "left", 9, dw - 24);
-            desenha_texto("Mundo " + string(kc + 1), dx + 12, dy + 34, 0x7d8798, "left", 16, dw - 24);
-            desenha_cadeado(dx + dw / 2, dy + dh / 2 - 6, 0x7d8798);
-            desenha_texto("Conclua o mundo anterior para abrir.", dx + 12, dy + dh / 2 + 24, 0xa9b4c4, "center", 9, dw - 24);
-        }
-
-        desenha_dicas(262, [["Setas", "escolher"], ["Enter", "entrar"], ["Esc", "voltar"]]);
-    }
-
-    else if (tela == "select")
-    {
-        var l = fases_do_mundo(global.mundo_sel);
-        var nl = array_length(l);
-        // fundo da cela (spr_mapa agora é o mesmo fundo do menu) + véu escuro
-        draw_sprite(spr_mapa, 1 + (global.mundo_sel % 5), 0, 0);
-        desenha_rect_alfa(0, 0, VW, VH, 0x05080f, 0.74);
-        var fi = l[global.fase_cursor];
-        if (prev_ult != fi) { prev_ult = fi; prev_ini = agora; }
-        var lockf = (fi > fases_liberadas());
-        // título em faixa dourada com o nome do mundo
-        desenha_titulo_faixa(global.mundos[global.mundo_sel].n, "Escolha a fase");
-        // fileira de ícones no alto (abaixados para caber a faixa)
-        var passo = 32;
-        for (var n = 0; n < nl; n++)
-        {
-            var idx = l[n];
-            var lock = (idx > fases_liberadas());
-            var est = lock ? 0 : (global.save.feita[idx] ? 2 : 1);
-            var sv = global.save.estrelas[idx];
-            desenha_icone_fase(VW / 2 + (n - (nl - 1) / 2) * passo, 56, idx + 1, est, n == global.fase_cursor, sv[0] + sv[1] + sv[2]);
-        }
-        desenha_previa_fase(fi, lockf, clamp((agora - prev_ini) / 0.18, 0, 1));
-        // setas laterais douradas
-        var pul = sin(agora * 6) * 1.5;
-        var ca = (global.fase_cursor > 0) ? 0xffd84a : 0x3a4252, cb = (global.fase_cursor < nl - 1) ? 0xffd84a : 0x3a4252;
-        draw_set_colour(cor_rgb(ca)); draw_triangle(66 - pul, 150, 74 - pul, 142, 74 - pul, 158, false);
-        draw_set_colour(cor_rgb(cb)); draw_triangle(414 + pul, 150, 406 + pul, 142, 406 + pul, 158, false);
-        draw_set_colour(c_white);
-        // barra de rodapé plana com linha dourada (mesmo clima do menu principal)
-        var Lf = global.fases[fi];
-        desenha_rect_alfa(0, 226, VW, 30, 0x0a0e1a, 0.92);
-        desenha_rect(0, 224, VW, 2, 0xffd84a);
-        desenha_texto("Fase " + string(fi + 1) + " · " + (lockf ? "???" : Lf.nome), 10, 236, 0xffd84a, "left", 12);
-        desenha_texto("Mundo " + string(global.mundo_sel + 1) + " · " + global.mundos[global.mundo_sel].n + "   " + string(round(100 * mundo_feitas(global.mundo_sel) / nl)) + "%", 10, 248, 0x9aa7bd, "left", 8);
-        if (!lockf)
-        {
-            var sv2 = global.save.estrelas[fi];
-            for (var q = 0; q < 3; q++) desenha_estrela(VW - 66 + q * 12, 236, sv2[q] == 1);
-            desenha_texto("Par " + string(Lf.tempo_par) + "s" + ((Lf.tem_queijo > 0) ? "   queijo " + (global.save.queijo[fi] ? "sim" : "não") : ""), VW - 10, 248, 0x9aa7bd, "right", 8);
-        }
-        desenha_dicas(262, [["Setas", "escolher"], ["Enter", "jogar"], ["Esc", "mapa"]]);
-    }
+    else if (tela == "select") desenha_escolha_fases();
 
     // fase concluída no modo normal: tela no estilo Alien Escape (scr_desenho.desenha_tela_vitoria)
-    else if (tela == "clear" && global.modo == "normal") desenha_tela_vitoria();
+    // (fases do jogador no teste e jogadas da lista usam a mesma tela, sem estrelas)
+    else if (tela == "clear" && (global.modo == "normal" || global.modo == "teste" || global.modo == "custom")) desenha_tela_vitoria();
     else if (tela == "clear")
     {
         var L = global.info_fase;
-        desenha_rect_alfa(0, 0, VW, VH, 0x03060b, 0.72);
+        desenha_rect_alfa(0, 0, VW, VH, 0x08060b, 0.72);
         desenha_cartao(70, 26, 340, 232, false, false);
         desenha_titulo_secao("SALA CONCLUÍDA!", 50, 24);
-        titulo(L.nome, 80, 0xa9b4c4, 11);
+        titulo(L.nome, 80, COR_NSEL, 11);
         if (global.modo == "teste" || global.modo == "custom")
         {
             if (global.modo == "teste")
             {
                 var valida = (global.ed != undefined && global.ed.validada);
                 var sem_queijo = (global.queijo_fase == 0);
-                titulo(valida ? "FASE VALIDADA!" : (sem_queijo ? "Fase NÃO validada (faltou o queijo)" : "Fase NÃO validada (cheats usados)"), 124, valida ? 0x4ade80 : 0xff6b5e, 16);
-                titulo(valida ? "Agora você pode salvar e compartilhar esta fase." : (sem_queijo ? "Pegue o queijo e chegue à porta para validar." : "Zere a fase sem cheats para poder salvar."), 148, 0xa9b4c4, 11);
+                titulo(valida ? "FASE VALIDADA!" : (sem_queijo ? "Fase NÃO validada (faltou o queijo)" : "Fase NÃO validada (cheats usados)"), 124, valida ? 0x9ed99a : 0xd98c8c, 16);
+                titulo(valida ? "Agora você pode salvar e compartilhar esta fase." : (sem_queijo ? "Pegue o queijo e chegue à porta para validar." : "Zere a fase sem cheats para poder salvar."), 148, COR_NSEL, 11);
             }
-            else titulo("Fase do jogador", 130, 0xa9b4c4, 14);
-            titulo("Tempo: " + string_format(global.tempo_fase, 1, 1) + "s  ·  Mortes na sala: " + string(global.mortes_fase), 190, 0xa9b4c4, 10);
+            else titulo("Fase do jogador", 130, COR_NSEL, 14);
+            titulo(trf("Tempo: {0}s  ·  Mortes na sala: {1}", string_format(global.tempo_fase, 1, 1), global.mortes_fase), 190, COR_NSEL, 10);
             if (global.tempo_tela > 0.5) desenha_dicas(242, [["Enter", (global.modo == "teste") ? "voltar ao editor" : "voltar à lista"], ["R", "repetir"]]);
         }
         else if (global.modo == "normal")
@@ -627,25 +595,25 @@ desenha_menus = function()
             var metas = objetivos(L);
             for (var k = 0; k < 3; k++)
             {
-                desenha_painel(128, 107 + k * 26, 224, 22, global.estrelas_fase[k] ? 0.85 : 0.5, global.estrelas_fase[k] ? 0xb8962f : 0x2d3c56);
+                desenha_painel(128, 107 + k * 26, 224, 22, global.estrelas_fase[k] ? 0.85 : 0.5, global.estrelas_fase[k] ? 0x6a5f80 : 0x2a2433);
                 desenha_estrela(142, 118 + k * 26, global.estrelas_fase[k]);
-                desenha_texto(metas[k], 160, 118 + k * 26, global.estrelas_fase[k] ? 0xf3efe6 : 0x7d8798, "left", 11);
+                desenha_texto(metas[k], 160, 118 + k * 26, global.estrelas_fase[k] ? COR_SEL : 0x5e5870, "left", 11);
             }
             if (global.queijo_fase >= 0)
             {
-                desenha_painel(128, 183, 224, 22, (global.queijo_fase == 1) ? 0.85 : 0.5, (global.queijo_fase == 1) ? 0xb8962f : 0x2d3c56);
+                desenha_painel(128, 183, 224, 22, (global.queijo_fase == 1) ? 0.85 : 0.5, (global.queijo_fase == 1) ? 0x6a5f80 : 0x2a2433);
                 desenha_icone_queijo(142, 194, global.queijo_fase == 1);
-                desenha_texto((global.queijo_fase == 1) ? "Queijo coletado!" : "Queijo não coletado", 160, 194, (global.queijo_fase == 1) ? 0xffd23f : 0x7d8798, "left", 11);
+                desenha_texto((global.queijo_fase == 1) ? "Queijo coletado!" : "Queijo não coletado", 160, 194, (global.queijo_fase == 1) ? COR_SEL : 0x5e5870, "left", 11);
             }
-            titulo("Tempo: " + string_format(global.tempo_fase, 1, 1) + "s  ·  Mortes na sala: " + string(global.mortes_fase), 216, 0xa9b4c4, 10);
-            if (global.cheat) titulo("Cheats ligados: progresso não é salvo", 229, 0xffd84a, 9);
+            titulo(trf("Tempo: {0}s  ·  Mortes na sala: {1}", string_format(global.tempo_fase, 1, 1), global.mortes_fase), 216, COR_NSEL, 10);
+            if (global.cheat) titulo("Cheats ligados: progresso não é salvo", 229, COR_SEL, 9);
             if (global.tempo_tela > 0.5)
             {
                 var fim = (global.fase_atual + 1 >= array_length(global.fases) || global.fase_atual == global.fase_final);
                 desenha_dicas(242, [["Enter", fim ? "continuar" : "próxima"], ["R", "repetir"], ["Esc", "salas"]]);
             }
         }
-        else titulo("Total: " + formata_tempo(global.tempo_total) + "  ·  Mortes: " + string(global.mortes), 130, 0xf3efe6, 14);
+        else titulo(trf("Total: {0}  ·  Mortes: {1}", formata_tempo(global.tempo_total), global.mortes), 130, COR_SEL, 14);
     }
     else if (tela == "win")
     {
@@ -654,90 +622,57 @@ desenha_menus = function()
         desenha_titulo_secao("VOCÊ ESCAPOU!", 62, 28);
         if (global.modo == "challenge")
         {
-            titulo("Tempo total: " + formata_tempo(global.tempo_total), 112, 0xf3efe6, 16);
-            titulo("Mortes: " + string(global.mortes), 138, 0xf3efe6, 14);
-            if (global.rank_pos >= 0) titulo("Ranking: #" + string(global.rank_pos + 1), 192, 0xffd84a, 12);
-            if (global.novo_recorde) titulo("NOVO RECORDE!", 166, 0x4ade80, 12);
-            else titulo("Recorde: " + ((global.save.desafio_tempo >= 0) ? formata_tempo(global.save.desafio_tempo) + " (" + string(global.save.desafio_mortes) + " mortes)" : "-"), 166, 0xa9b4c4, 12);
+            titulo(trf("Tempo total: {0}", formata_tempo(global.tempo_total)), 112, COR_SEL, 16);
+            titulo(trf("Mortes: {0}", global.mortes), 138, COR_SEL, 14);
+            if (global.rank_pos >= 0) titulo(trf("Ranking: #{0}", global.rank_pos + 1), 192, COR_SEL, 12);
+            if (global.novo_recorde) titulo("NOVO RECORDE!", 166, 0x9ed99a, 12);
+            else titulo(tr("Recorde:") + " " + ((global.save.desafio_tempo >= 0) ? formata_tempo(global.save.desafio_tempo) + " (" + string(global.save.desafio_mortes) + " " + tr("mortes") + ")" : "-"), 166, COR_NSEL, 12);
         }
         else
         {
-            titulo("Estrelas: " + string(total_estrelas()) + "/" + string(array_length(global.fases) * 3), 112, 0xf3efe6, 16);
-            titulo("Queijos: " + string(total_queijos()) + "/" + string(total_queijos_max()), 138, 0xffd23f, 14);
-            titulo((global.fase_atual == global.fase_final) ? "Mundo novo desbloqueado: COFRE (lasers e blocos de cor)" : "Tente pegar todas as estrelas e queijos", 166, 0xa9b4c4, 11);
+            titulo(trf("Estrelas: {0}/{1}", total_estrelas(), array_length(global.fases) * 3), 112, COR_SEL, 16);
+            titulo(trf("Queijos: {0}/{1}", total_queijos(), total_queijos_max()), 138, COR_SEL, 14);
+            titulo("Tente pegar todas as estrelas e queijos", 166, COR_NSEL, 11);
         }
         if (global.tempo_tela > 0.8) desenha_dicas(226, [["Enter", "voltar ao menu"]]);
     }
+    desenha_aviso_menu();       // aviso rápido (ex.: "Zere o jogo para liberar")
 }
 
 
 // tela de estatísticas: progresso do jogo e números gerais
 desenha_stats = function()
 {
-    desenha_fundo_menu_tela(0.72);
-    desenha_titulo_faixa("ESTATÍSTICAS", "Seu progresso na prisão");
+    desenha_fundo_menu_tela(0.84);
     var nfases = array_length(global.fases);
-    var feitas = total_feitas();
-    var estrelas = total_estrelas();
-    var queijos = total_queijos();
-
-    // coluna da esquerda: progresso, com barra
-    var linhas_esq = [
-        {t: "Fases concluídas", v: string(feitas) + " / " + string(nfases), f: feitas / nfases, c: 0x4ade80},
-        {t: "Estrelas", v: string(estrelas) + " / " + string(nfases * 3), f: estrelas / (nfases * 3), c: 0xffd23f},
-        {t: "Queijos", v: string(queijos) + " / " + string(total_queijos_max()), f: queijos / max(1, total_queijos_max()), c: 0xf5a623},
-        {t: "Fases com 3 estrelas", v: string(total_perfeitas()) + " / " + string(nfases), f: total_perfeitas() / nfases, c: 0x7cc4ff}
+    var melhor = (global.save.desafio_tempo >= 0) ? formata_tempo(global.save.desafio_tempo) + "  (" + string(global.save.desafio_mortes) + " " + tr("mortes") + ")" : "-";
+    var itens = [
+        item_lista("fases concluídas", string(total_feitas()) + " / " + string(nfases)),
+        item_lista("estrelas", string(total_estrelas()) + " / " + string(nfases * 3), COR_SEL),
+        item_lista("queijos", string(total_queijos()) + " / " + string(total_queijos_max()), 0xf5a623),
+        item_lista("fases com 3 estrelas", string(total_perfeitas()) + " / " + string(nfases)),
+        item_lista("tempo jogado", formata_duracao(global.stats.tempo)),
+        item_lista("mortes", string(global.stats.mortes)),
+        item_lista("vezes que passou de fase", string(global.stats.conclusoes)),
+        item_lista("fases criadas por você", string(global.stats.fases_criadas)),
+        item_lista("melhor modo desafio", melhor, COR_SEL)
     ];
-    for (var k = 0; k < array_length(linhas_esq); k++)
-    {
-        var l = linhas_esq[k];
-        var yy = 56 + k * 32;
-        desenha_cartao(30, yy, 200, 28, false, false);
-        desenha_texto(l.t, 42, yy + 9, 0xc4cee0, "left", 9, 100);
-        desenha_texto(l.v, 218, yy + 9, 0xffffff, "right", 11, 90);
-        desenha_barra(42, yy + 20, 176, 3, l.f, l.c);
-    }
-
-    // coluna da direita: números gerais
-    var melhor = (global.save.desafio_tempo >= 0) ? formata_tempo(global.save.desafio_tempo) + " (" + string(global.save.desafio_mortes) + " mortes)" : "-";
-    var linhas_dir = [
-        {t: "Tempo jogado", v: formata_duracao(global.stats.tempo)},
-        {t: "Mortes", v: string(global.stats.mortes)},
-        {t: "Vezes que passou de fase", v: string(global.stats.conclusoes)},
-        {t: "Fases criadas por você", v: string(global.stats.fases_criadas)},
-    ];
-    for (var k = 0; k < array_length(linhas_dir); k++)
-    {
-        var l = linhas_dir[k];
-        var yy = 56 + k * 32;
-        desenha_cartao(250, yy, 200, 28, false, false);
-        desenha_texto(l.t, 264, yy + 14, 0xc4cee0, "left", 9, 120);
-        desenha_texto(l.v, 438, yy + 14, 0xffffff, "right", 11, 80);
-    }
-    desenha_cartao(30, 188, 420, 22, true, false);
-    desenha_texto("Melhor modo desafio", 50, 199, 0xc4cee0, "left", 9, 150);
-    desenha_texto(melhor, 430, 199, 0xffd84a, "right", 11, 240);
-
-    // estrelas por mundo
-    var n = array_length(global.mundos);
-    var larg = floor(420 / n);
-    for (var w = 0; w < n; w++)
-    {
-        var xx = 30 + w * larg;
-        desenha_cartao(xx + 1, 214, larg - 2, 30, false, false);
-        var maximo = array_length(fases_do_mundo(w)) * 3;
-        desenha_texto(global.mundos[w].n, xx + larg / 2, 223, 0xf3efe6, "center", 8, larg - 18);
-        desenha_barra(xx + 10, 231, larg - 20, 3, mundo_estrelas(w) / max(1, maximo), 0xffd23f);
-        desenha_texto(string(mundo_feitas(w)) + "/" + string(array_length(fases_do_mundo(w))) + " fases", xx + larg / 2, 239, 0x9aa7bd, "center", 7, larg - 18);
-    }
-    desenha_dicas(262, [["Enter", "voltar"], ["Esc", "voltar"]]);
+    desenha_lista_centro("estatísticas", "seu progresso na prisão", itens, -1, 76, 18);
+    desenha_dicas(256, [["Enter", "voltar"], ["Esc", "voltar"]]);
 }
 
 desenha_hud = function()
 {
-    // HUD removida a pedido: nada de MORTES/tempo, FASE, alarme, ícones
-    // (chave/queijo/cor) nem popups de aviso durante o jogo.
-    // Apenas a linha de cheats fica, como ferramenta de debug interna.
+    // relógio só no modo desafio (tempo total da corrida), discreto no canto de cima à esquerda
+    if (global.estado == "play" && !global.pausa && global.modo == "challenge")
+    {
+        var txt = formata_tempo(global.tempo_total);
+        var w = largura_texto(txt, 10) + 12;
+        desenha_rect_alfa(6, 6, w, 14, 0x0e0a13, 0.7);
+        desenha_rect_alfa(6, 6, w, 1, 0x5a4f6e, 0.9);
+        desenha_texto(txt, 12, 13, COR_SEL, "left", 10);
+    }
+    // a linha de cheats fica como ferramenta de debug interna
     if (global.cheat)
     {
         desenha_texto("CHEATS" + (global.invencivel ? " · INVENCIVEL" : "") + "   N/B: fase · I: invencivel · Y: chave · U: concluir", 6, VH - 7, 0xffd84a, "left", 8);
@@ -746,36 +681,49 @@ desenha_hud = function()
     if (global.aviso_tempo > 0) global.aviso_tempo = 0;
 }
 
-cor_do_botao = function(_n)
-{
-    switch (_n)
-    {
-        case 0: return 0xe5484d;
-        case 1: return 0x3b82f6;
-        case 2: return 0x22c55e;
-    }
-    return 0xeab308;
-}
 
 // zonas de vento (setas animadas): o sprite aponta pra direita e gira conforme a ventoinha
 desenha_vento = function()
 {
-    var quadro = floor(global.tempo_jogo * 12) % 4;
-    for (var j = 0; j < GH; j++)
+    // corrente de ar: fios finos de vento correndo no sentido da corrente (como no Celeste), com a ponta
+    // clara e o rabo apagando. Os fios andam em "trilhas" contínuas pela coluna/linha, então passam de um
+    // tile para o outro sem cortar. Soprando: azul-claro; puxando (para a ventoinha): alaranjado.
+    // OTIMIZADO: a lista de tiles com vento é montada uma vez (vento_prepara_lista, ao abrir a fase) e cada
+    // fio é desenhado em 3 pedaços de 3 px (antes era pixel por pixel, com o mapa inteiro relido todo quadro).
+    if (!global.luz_ligada || !variable_global_exists("vento_lista")) return;        // sem energia a ventoinha para
+    var L = global.vento_lista;
+    var n = array_length(L);
+    if (n == 0) return;
+    var t = global.tempo_jogo;
+    var _cam = view_camera[0];
+    var vx0 = camera_get_view_x(_cam) - TL, vy0 = camera_get_view_y(_cam) - TL;
+    var vx1 = vx0 + camera_get_view_width(_cam) + TL, vy1 = vy0 + camera_get_view_height(_cam) + TL;
+    var periodo = 40, vel = 95, comp = 9;
+    for (var e = 0; e < n; e++)
     {
-        for (var i = 0; i < GW; i++)
+        var v = L[e];
+        var tx = v.i * TL, ty = v.j * TL;
+        if (tx < vx0 || tx > vx1 || ty < vy0 || ty > vy1) continue;
+        var sinal = v.sinal, a0 = v.a0, horiz = v.horiz, cor = v.cor;
+        for (var tr = 0; tr < 3; tr++)
         {
-            var correntes = global.mapa_vento[j][i];
-            // cruzamento: uma seta para cada corrente que passa pelo tile
-            for (var k = 1; k <= string_length(correntes); k++)
+            var sorte = v.sorte[tr], off = v.off[tr];
+            var cab = sinal * (t * vel * (0.85 + sorte * 0.3)) + sorte * periodo;
+            var base_cab = cab - floor((cab - a0) / periodo) * periodo;      // primeira cabeça >= a0
+            for (var cab2 = base_cab - periodo; cab2 < a0 + TL + comp; cab2 += periodo)
             {
-                var c = string_char_at(correntes, k);
-                var angulo = 0;
-                if (c == "U" || c == "n") angulo = 90;
-                else if (c == "u" || c == "N") angulo = 270;
-                else if (c == "r" || c == "Y") angulo = 180;
-                var puxando = (string_pos(c, "unry") > 0);
-                draw_sprite_ext(spr_vento, quadro, i * TL + 8, j * TL + 8, 1, 1, angulo, cor_rgb(puxando ? 0xffd6aa : 0xe1f2ff), 1);
+                // 3 pedaços: a ponta (mais clara) e o rabo apagando, contra o sentido do vento
+                for (var sg = 0; sg < 3; sg++)
+                {
+                    var p0 = cab2 - sinal * sg * 3;
+                    var lo = (sinal > 0) ? p0 - 2 : p0, hi = (sinal > 0) ? p0 : p0 + 2;
+                    lo = max(lo, a0); hi = min(hi, a0 + TL - 1);
+                    if (lo > hi) continue;
+                    var ond = round(sin(p0 * 0.18 + t * 5 + tr) * 0.8);
+                    var al = 0.55 * (1 - sg / 3);
+                    if (horiz) draw_sprite_ext(spr_pixel, 0, lo, ty + off + ond, hi - lo + 1, 1, 0, cor, al);
+                    else draw_sprite_ext(spr_pixel, 0, tx + off + ond, lo, 1, hi - lo + 1, 0, cor, al);
+                }
             }
         }
     }
@@ -808,42 +756,133 @@ atualiza_transicao = function()
     }
 }
 
-// o rato do mapa anda até o nó escolhido (na troca de tela ele já nasce no nó)
-atualiza_mapa = function()
-{
-    var tela = global.estado;
-    global.mapa.anda = false;
-    return;
-    if (tela != "worlds") { global.mapa.estado = ""; return; }
-    var alvo;
-    alvo = pos_no_mapa(global.mundo_cursor, array_length(global.mundos));
-    var oy = -30;
-    var m = global.mapa;
-    if (m.estado != tela) { m.estado = tela; m.rx = alvo[0]; m.ry = alvo[1] + oy; m.anda = false; return; }
-    var dx = alvo[0] - m.rx, dy = (alvo[1] + oy) - m.ry;
-    var d = point_distance(0, 0, dx, dy);
-    if (d < 2.5) { m.rx = alvo[0]; m.ry = alvo[1] + oy; m.anda = false; return; }
-    var v = min(d, 150 * DT);
-    m.rx += dx / d * v;
-    m.ry += dy / d * v;
-    m.anda = true;
-    if (abs(dx) > 1) m.face = sign(dx);
-}
-
 // partículas: faíscas que os outros objetos criam com faiscas()
 atualiza_particulas = function()
 {
+    // CONFIGURAÇÕES > partículas desligadas: nada fica guardado
+    if (!global.config.particulas) { global.particulas = []; return; }
     var vivas = [];
     for (var q = 0; q < array_length(global.particulas); q++)
     {
         var fagulha = global.particulas[q];
         fagulha.l -= DT;
+        var _fr = fagulha[$ "fr"];
+        if (_fr != undefined && _fr < 1) { var _k = power(_fr, DT); fagulha.vx *= _k; fagulha.vy *= _k; }   // atrito do ar
         fagulha.vy += fagulha.g * DT;
         fagulha.x += fagulha.vx * DT;
         fagulha.y += fagulha.vy * DT;
         if (fagulha.l > 0) array_push(vivas, fagulha);
     }
+    // muitas de uma vez (explosão de faíscas, água eletrificada...): guarda só as 400 mais novas
+    var nv = array_length(vivas);
+    if (nv > 400) array_delete(vivas, 0, nv - 400);
     global.particulas = vivas;
 }
 
+#endregion
+
+#region tela de abertura (abrindo o jogo)
+// Logo da desenvolvedora e depois o nome do jogo, cada um aparecendo e sumindo devagar. Enquanto isso, sem
+// mostrar nada, o jogo carrega as texturas e prepara as letras da fonte da língua escolhida (assim nada trava
+// na primeira vez que cada tela aparece). A abertura não pode ser pulada.
+// LOGO DA DESENVOLVEDORA: "logo_dev.png" nos Included Files (datafiles). Sem ela, aparece só o nome (DEV_NOME).
+#macro DEV_NOME "AMAX STUDIOS"
+// VERSÃO DO JOGO: aparece no canto da tela inicial e no fim dos créditos. Mude aqui a cada atualização.
+#macro JOGO_VERSAO "1.0.0"
+global.carregando = true;
+carga_passo = 0;
+carga_lista = [];
+carga_i = 0;
+carga_t = 0;
+carga_surf = -1;
+carga_logo_dev = -1;
+if (file_exists(working_directory + "logo_dev.png")) carga_logo_dev = sprite_add(working_directory + "logo_dev.png", 1, false, false, 0, 0);
+global.spr_logo_dev = carga_logo_dev;   // fica carregada: os créditos também mostram a logo
+
+// um pedaço do carregamento por quadro; devolve true quando acabou tudo
+carrega_um_pedaco = function()
+{
+    switch (carga_passo)
+    {
+        case 0: texture_prefetch("Default"); carga_passo = 1; break;
+        case 1:
+            // textos que a fonte vai desenhar: as traduções (ou o alfabeto, em português)
+            carga_lista = [];
+            var nomes = variable_global_exists("tr_t") ? variable_struct_get_names(global.tr_t) : [];
+            for (var k = 0; k < array_length(nomes); k++) array_push(carga_lista, maiusculas(global.tr_t[$ nomes[k]]));
+            var alfabeto = "";
+            for (var c = 32; c < 256; c++) if (c < 127 || c >= 160) alfabeto += chr(c);
+            array_push(carga_lista, alfabeto);
+            carga_i = 0;
+            carga_passo = 2;
+            break;
+        case 2:
+            // desenha os textos numa superfície escondida: a fonte guarda as letras e não precisa gerar na hora
+            if (!surface_exists(carga_surf)) carga_surf = surface_create(256, 64);
+            surface_set_target(carga_surf);
+            draw_set_font(global.fonte);
+            var fim = min(array_length(carga_lista), carga_i + 40);
+            for (; carga_i < fim; carga_i++) draw_text(0, 0, carga_lista[carga_i]);
+            draw_set_font(-1);
+            surface_reset_target();
+            if (carga_i >= array_length(carga_lista)) { carga_passo = 3; if (surface_exists(carga_surf)) surface_free(carga_surf); }
+            break;
+    }
+    return carga_passo >= 3;
+}
+
+// transparência de um logo que aparece em _t0 e some em _t1 (0,4 s para entrar e para sair)
+alfa_logo = function(_t, _t0, _t1)
+{
+    if (_t < _t0 || _t > _t1) return 0;
+    return clamp(min((_t - _t0) / 0.4, (_t1 - _t) / 0.4), 0, 1);
+}
+
+desenha_carregamento = function()
+{
+    var pronto = carrega_um_pedaco();
+    carga_t += delta_time / 1000000;
+    // (a abertura não pode ser pulada)
+    // o nome do jogo fica no meio até tudo terminar de carregar; depois sobe para o lugar dele na tela inicial
+    // enquanto o fundo preto some e o menu aparece por trás (sem cortar para preto)
+    if (!pronto && carga_t > 3.4) carga_t = 3.4;
+    var revela = pronto ? clamp((carga_t - 3.4) / 0.9, 0, 1) : 0;
+    if (revela >= 1) { global.carregando = false; desenha_menus(); return; }      // (já sem a abertura: o menu desenha o logo)
+    var er = revela * revela * revela * (revela * (revela * 6 - 15) + 10);        // bem suave no começo e no fim
+    if (revela > 0)
+    {
+        desenha_menus();                                 // a tela inicial já está ali atrás
+        desenha_rect_alfa(0, 0, VW, VH, 0x08060b, 1 - er);
+        // o logo só sobe (mesmo tamanho na abertura e no menu: trocar de tamanho dava pulos)
+        var y_meio = VH / 2 - 42 + sin(carga_t * 2) * 1.2;
+        var y_menu = 6 + sin(global.tempo_jogo * 1.5) * 1.5;
+        desenha_logo_jogo(VW / 2, lerp(y_meio, y_menu, er), 84, 1);
+        return;
+    }
+
+    desenha_rect(0, 0, VW, VH, 0x08060b);
+    // 1) desenvolvedora
+    var a1 = alfa_logo(carga_t, 0.2, 2.0);
+    if (a1 > 0)
+    {
+        draw_set_alpha(a1);
+        if (carga_logo_dev != -1)
+        {
+            var sw = sprite_get_width(carga_logo_dev), sh = sprite_get_height(carga_logo_dev);
+            var esc = min(200 / sw, 104 / sh);
+            gpu_set_texfilter(true);
+            // só a logo (sem o nome embaixo)
+            draw_sprite_ext(carga_logo_dev, 0, VW / 2 - sw * esc / 2, VH / 2 - sh * esc / 2, esc, esc, 0, c_white, a1);
+            gpu_set_texfilter(false);
+        }
+        else desenha_texto(DEV_NOME, VW / 2, VH / 2, 0xf3efe6, "center", 18);
+        draw_set_alpha(1);
+    }
+    // 2) nome do jogo
+    var a2 = clamp((carga_t - 2.2) / 0.4, 0, 1);         // entra e fica (quem tira é a passagem para o menu)
+    if (a2 > 0)
+    {
+        desenha_logo_jogo(VW / 2, VH / 2 - 42 + sin(carga_t * 2) * 1.2, 84, a2);
+    }
+}
 #endregion

@@ -1,11 +1,21 @@
 // ===== fluxo do jogo: começar fase, passar de fase, fim =====
 
 // troca de room com transição (o estado do jogo só muda quando a room troca): escurece, troca (o obj_game clareia ao abrir a nova room). _sala = -1 reinicia a room atual.
-function vai_para(_sala, _estado = undefined)
+// _direto = true: troca na hora, sem a transição (menus). A transição em persianas fica só para entrar e sair das fases.
+function vai_para(_sala, _estado = undefined, _direto = false)
 {
     if (global.trans.fase != "off" && global.trans.fase != "entra") return;
+    if (_direto)
+    {
+        if (_estado != undefined) global.estado = _estado;
+        if (_sala == -1) room_restart(); else room_goto(_sala);
+        return;
+    }
     global.trans.fase = "sai";
     global.trans.t = 0;
+    // indo para uma fase (ou recomeçando a fase): círculo fechando e abrindo no meio; menus e editor: persianas
+    var _fase = (_sala == -1) ? (room != rm_menu && room != rm_criador) : (_sala != rm_menu && _sala != rm_criador);
+    global.trans.tipo = _fase ? "circulo" : "persiana";
     global.trans.destino = _sala;
     global.trans.estado = _estado;        // a tela só muda de estado quando a room trocar (senão o editor/menu pisca vazio)
 }
@@ -15,7 +25,43 @@ function vai_para(_sala, _estado = undefined)
 function desenha_transicao()
 {
     if (global.trans.fase == "off") return;
-    var p = clamp(global.trans.t, 0, 1);
+    if (global.trans[$ "tipo"] == "circulo") desenha_circulo(global.trans.t);
+    else desenha_persianas(global.trans.t);
+}
+
+// transição de círculo (entrando na fase): a tela fecha num círculo que encolhe até o meio e a fase nova abre
+// num círculo crescendo do meio. _p de 0 (aberto) a 1 (tudo preto). Coordenadas da janela (matriz identidade).
+function desenha_circulo(_p)
+{
+    var p = clamp(_p, 0, 1);
+    if (p <= 0) return;
+    var gw = gui_largura(), gh = gui_altura();
+    if (p >= 1) { draw_set_colour(c_black); draw_rectangle(-2, -2, gw + 2, gh + 2, false); draw_set_colour(c_white); return; }
+    var cx = gw / 2, cy = gh / 2;
+    var rmax = point_distance(0, 0, cx, cy) + 4;
+    var e = p * p * (3 - 2 * p);                       // suave no começo e no fim
+    var r = rmax * (1 - e);
+    var R = rmax + 8;
+    var n = 64;
+    draw_set_colour(c_black);
+    draw_set_alpha(1);
+    draw_primitive_begin(pr_trianglestrip);
+    for (var k = 0; k <= n; k++)
+    {
+        var a = k / n * 2 * pi;
+        var ca = cos(a), sa = sin(a);
+        draw_vertex(cx + ca * r, cy + sa * r);
+        draw_vertex(cx + ca * R, cy + sa * R);
+    }
+    draw_primitive_end();
+    draw_set_colour(c_white);
+}
+
+
+// as persianas em si: _p de 0 (aberto) a 1 (tela toda coberta). Coordenadas da janela (matriz identidade).
+function desenha_persianas(_p)
+{
+    var p = clamp(_p, 0, 1);
     var n = 16;
     var _gw = gui_largura(), _gh = gui_altura();   // GUI = janela inteira
     var larg = _gw / n;
@@ -43,8 +89,6 @@ function transicao_saindo()
 function inicia_fase(_i, _m)
 {
     global.modo = _m;
-    global.mundo_sel = global.fases[_i].mundo;
-    global.mundo_cursor = global.mundo_sel;
     if (_m == "challenge") { global.mortes = 0; global.tempo_total = 0; }
     global.fase_nova = true;
     global.fase_atual = _i;
@@ -77,7 +121,7 @@ function proxima_fase()
     }
     if (global.fase_atual < 0)      // sala de teste fora da lista: volta ao menu
     {
-        vai_para(rm_menu, "worlds");
+        vai_para(rm_menu, "select");
         return;
     }
     if (global.fase_atual + 1 >= array_length(global.fases) || (global.modo == "normal" && global.fase_atual == global.fase_final)) fim_jogo();

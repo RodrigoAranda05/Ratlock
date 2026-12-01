@@ -72,70 +72,12 @@ function total_perfeitas()
     return n;
 }
 
-function mundo_feitas(_w)
-{
-    var l = fases_do_mundo(_w), n = 0;
-    for (var i = 0; i < array_length(l); i++) n += global.save.feita[l[i]];
-    return n;
-}
-
-function mundos_completos()
-{
-    var n = 0;
-    for (var w = 0; w < array_length(global.mundos); w++)
-    {
-        if (mundo_feitas(w) == array_length(fases_do_mundo(w))) n++;
-    }
-    return n;
-}
 
 function fases_liberadas()
 {
     return global.cheat ? 999 : global.save.liberadas;
 }
 
-function fases_do_mundo(_w)
-{
-    var r = [];
-    for (var i = 0; i < array_length(global.fases); i++)
-    {
-        if (global.fases[i].mundo == _w) array_push(r, i);
-    }
-    return r;
-}
-
-function mundo_liberado(_w)
-{
-    return fases_do_mundo(_w)[0] <= fases_liberadas();
-}
-
-function mundo_estrelas(_w)
-{
-    var l = fases_do_mundo(_w), n = 0;
-    for (var i = 0; i < array_length(l); i++)
-    {
-        var a = global.save.estrelas[l[i]];
-        n += a[0] + a[1] + a[2];
-    }
-    return n;
-}
-
-function mundo_queijos(_w)
-{
-    var l = fases_do_mundo(_w), n = 0;
-    for (var i = 0; i < array_length(l); i++) n += global.save.queijo[l[i]];
-    return n;
-}
-
-function mundo_queijos_max(_w)
-{
-    var l = fases_do_mundo(_w), n = 0;
-    for (var i = 0; i < array_length(l); i++)
-    {
-        if (global.fases[l[i]].tem_queijo > 0) n++;
-    }
-    return n;
-}
 
 function total_estrelas()
 {
@@ -180,7 +122,8 @@ function carrega_rank()
         array_push(global.rank, {
             tempo: ini_read_real("rank", "t" + string(i), 0),
             mortes: ini_read_real("rank", "m" + string(i), 0),
-            data: ini_read_string("rank", "d" + string(i), "")
+            data: ini_read_string("rank", "d" + string(i), ""),
+            nome: ini_read_string("rank", "n" + string(i), "Jogador")
         });
     }
     ini_close();
@@ -195,6 +138,7 @@ function grava_rank()
         ini_write_real("rank", "t" + string(i), global.rank[i].tempo);
         ini_write_real("rank", "m" + string(i), global.rank[i].mortes);
         ini_write_string("rank", "d" + string(i), global.rank[i].data);
+        ini_write_string("rank", "n" + string(i), global.rank[i].nome);
     }
     ini_close();
 }
@@ -206,15 +150,44 @@ function texto_data()
     return ((dia < 10) ? "0" : "") + string(dia) + "/" + ((mes < 10) ? "0" : "") + string(mes) + "/" + string(date_get_year(d));
 }
 
-// registra uma corrida terminada: menor tempo primeiro, empate = menos mortes. Devolve a posição (0 = primeiro) ou -1
+// nome de quem joga (CONFIGURAÇÕES > nome do jogador).
+// GANCHO PARA A STEAM: com a Steam ligada, devolva o nome do perfil aqui (por exemplo steam_get_persona_name()).
+function nome_jogador()
+{
+    var n = string_trim(global.config.nome);
+    return (n == "") ? "Jogador" : n;
+}
+
+// corrida a ganha da corrida b? menor tempo; empate = menos mortes
+function rank_melhor(_a_tempo, _a_mortes, _b)
+{
+    return (_a_tempo < _b.tempo || (_a_tempo == _b.tempo && _a_mortes < _b.mortes));
+}
+
+// registra uma corrida terminada. Cada jogador tem UMA linha no ranking: se ele já está lá, a corrida nova só entra
+// se for melhor (e substitui a antiga). Menor tempo primeiro, empate = menos mortes.
+// Devolve a posição do jogador (0 = primeiro) ou -1 se ficou de fora.
 function rank_registra(_tempo, _mortes)
 {
-    var nova = {tempo: _tempo, mortes: _mortes, data: texto_data()};
+    var quem = nome_jogador();
+    var nova = {tempo: _tempo, mortes: _mortes, data: texto_data(), nome: quem};
+    // já tem corrida deste jogador?
+    for (var i = 0; i < array_length(global.rank); i++)
+    {
+        if (global.rank[i].nome != quem) continue;
+        if (!rank_melhor(_tempo, _mortes, global.rank[i]))
+        {
+            global.rank_pos = i;                         // a antiga continua sendo a melhor
+            rank_envia_steam(_tempo, _mortes);
+            return global.rank_pos;
+        }
+        array_delete(global.rank, i, 1);                 // a nova é melhor: tira a antiga
+        break;
+    }
     var pos = array_length(global.rank);
     for (var i = 0; i < array_length(global.rank); i++)
     {
-        var r = global.rank[i];
-        if (_tempo < r.tempo || (_tempo == r.tempo && _mortes < r.mortes)) { pos = i; break; }
+        if (rank_melhor(_tempo, _mortes, global.rank[i])) { pos = i; break; }
     }
     var lista = [];
     for (var i = 0; i < pos; i++) array_push(lista, global.rank[i]);

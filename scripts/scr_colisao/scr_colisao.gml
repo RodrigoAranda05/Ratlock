@@ -17,6 +17,9 @@ function tile_em(_i, _j)
 function pedra_visual(_i, _j)
 {
     if (_i < 0 || _i >= GW || _j < 0 || _j >= GH) return true;   // fora da sala conta como pedra (igual ao criador)
+    // fase-cubo: o vão entre as faces também conta como pedra, assim a moldura da face fica maciça
+    // e só a parte virada para dentro da fase ganha borda
+    if (cubo_ativo() && cubo_face_em(_i * TL + TL / 2, _j * TL + TL / 2) < 0) return true;
     var c = tile_em(_i, _j);
     return c == "S";
 }
@@ -32,7 +35,8 @@ function pedra_visual(_i, _j)
 //   33-34 parede esq./dir. + os dois cantos de dentro                  35 quatro cantos de dentro
 //   36-39 três cantos de dentro (falta o inf-dir., inf-esq., sup-dir., sup-esq.)
 //   40-43 quina (sup-esq., sup-dir., inf-esq., inf-dir.) + canto de dentro do lado oposto
-// Combinação sem bloco no tileset: usa o mais parecido (pedra solta usa 12; cantos de dentro opostos usam 11/10).
+//   44-45 dois cantos de dentro opostos (sup-esq. + inf-dir., sup-dir. + inf-esq.)
+// Combinação sem bloco no tileset: usa o mais parecido (pedra solta usa 12).
 function bloco_pedra(_cima, _baixo, _esq, _dir, _ce, _cd, _be, _bd, _i, _j)
 {
     var livres = (_cima ? 1 : 0) + (_baixo ? 1 : 0) + (_esq ? 1 : 0) + (_dir ? 1 : 0);
@@ -98,7 +102,7 @@ function bloco_pedra(_cima, _baixo, _esq, _dir, _ce, _cd, _be, _bd, _i, _j)
         if (_be && _bd) return 17;
         if (_ce && _be) return 18;
         if (_cd && _bd) return 19;
-        return _ce ? 11 : 10;                        // opostos: sem bloco próprio
+        return _ce ? 44 : 45;                        // opostos: sup-esq. + inf-dir. / sup-dir. + inf-esq.
     }
     if (_ce) return 11;
     if (_cd) return 10;
@@ -107,6 +111,7 @@ function bloco_pedra(_cima, _baixo, _esq, _dir, _ce, _cd, _be, _bd, _i, _j)
     return 20;
 }
 
+// Conta pesada (olha os 8 vizinhos): chame uma vez ao montar a fase, não a cada quadro.
 function quadro_pedra(_i, _j)
 {
     return bloco_pedra(!pedra_visual(_i, _j - 1), !pedra_visual(_i, _j + 1), !pedra_visual(_i - 1, _j), !pedra_visual(_i + 1, _j),
@@ -260,10 +265,11 @@ function caixa_espinho(_c, _i, _j)
 {
     switch (_c)
     {
-        case "^": return {x: _i * TL + 2, y: _j * TL + 7, w: 12, h: 9};
-        case "V": return {x: _i * TL + 2, y: _j * TL, w: 12, h: 9};
-        case "<": return {x: _i * TL + 7, y: _j * TL + 2, w: 9, h: 12};   // base na parede da direita, pontas para a esquerda
-        case ">": return {x: _i * TL, y: _j * TL + 2, w: 9, h: 12};
+        // (um pouco menores que o desenho: só mata quem encosta nas pontas de verdade)
+        case "^": return {x: _i * TL + 3, y: _j * TL + 10, w: 10, h: 6};
+        case "V": return {x: _i * TL + 3, y: _j * TL, w: 10, h: 6};
+        case "<": return {x: _i * TL + 10, y: _j * TL + 3, w: 6, h: 10};   // base na parede da direita, pontas para a esquerda
+        case ">": return {x: _i * TL, y: _j * TL + 3, w: 6, h: 10};
     }
     return undefined;
 }
@@ -287,10 +293,6 @@ function solido_inimigo(_i, _j)
     return solido_rato(_i, _j);
 }
 
-function ocupa_portao_ativo(_i, _j)
-{
-    return cor_do_portao(tile_em(_i, _j)) == global.cor_ativa;
-}
 
 // blocos da cor que está para ficar ativa (ninguém pode estar dentro deles)
 function ocupa_portao_pendente(_i, _j)
@@ -403,6 +405,38 @@ function vento_em(_o)
     var wj = floor((_o.y + _o.h / 2) / TL);
     if (wi < 0 || wi >= GW || wj < 0 || wj >= GH) return "";
     return global.mapa_vento[wj][wi];
+}
+
+// lista dos tiles com vento, para desenhar (montada uma vez quando a fase abre; o mapa de vento não muda)
+function vento_prepara_lista()
+{
+    global.vento_lista = [];
+    for (var j = 0; j < GH; j++)
+    {
+        for (var i = 0; i < GW; i++)
+        {
+            var correntes = global.mapa_vento[j][i];
+            for (var k = 1; k <= string_length(correntes); k++)
+            {
+                var c = string_char_at(correntes, k);
+                var d = dir_ventoinha(c);
+                if (d == undefined) continue;
+                var puxando = (c != string_upper(c));
+                var dx = puxando ? -d[0] : d[0], dy = puxando ? -d[1] : d[1];       // para onde o ar anda
+                var horiz = (dx != 0);
+                var sortes = [], offs = [];
+                for (var tr = 0; tr < 3; tr++)
+                {
+                    var lado = (horiz ? j : i) * 7.31 + tr * 3.17;
+                    var sorte = lado - floor(lado);
+                    array_push(sortes, sorte);
+                    array_push(offs, 3 + tr * 5 + floor(sorte * 2));             // distância da borda do tile
+                }
+                array_push(global.vento_lista, {i: i, j: j, horiz: horiz, sinal: horiz ? dx : dy, a0: (horiz ? i : j) * TL,
+                    cor: cor_rgb(puxando ? 0xffc890 : 0xe1f2ff), sorte: sortes, off: offs});
+            }
+        }
+    }
 }
 
 // empurra _o (rato, chave...) com o vento do tile onde está o meio dele

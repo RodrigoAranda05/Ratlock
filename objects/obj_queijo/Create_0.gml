@@ -13,7 +13,7 @@ atualiza = function()
     {
         pego = true;
         toca_som("snd_queijo");
-        faiscas(x, y, 18);
+        efeito_queijo(x, y);
         mostra_aviso("Queijo encontrado!", 2.5);
     }
 }

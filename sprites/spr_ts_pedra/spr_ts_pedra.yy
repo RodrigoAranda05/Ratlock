@@ -3,8 +3,8 @@
   "%Name":"spr_ts_pedra",
   "bboxMode":0,
   "bbox_bottom":15,
-  "bbox_left":0,
-  "bbox_right":719,
+  "bbox_left":16,
+  "bbox_right":751,
   "bbox_top":0,
   "collisionKind":1,
   "collisionTolerance":0,
@@ -86,5 +86,5 @@
   },
   "type":0,
   "VTile":false,
-  "width":720,
+  "width":752,
 }
