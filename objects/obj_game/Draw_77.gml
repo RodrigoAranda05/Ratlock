@@ -28,4 +28,3 @@ if (variable_global_exists("porta_jogo"))
     if (_p[1] > 0) { draw_rectangle(0, 0, _ww, _p[1] - 1, false); draw_rectangle(0, _p[1] + _p[3], _ww, _wh, false); }
     draw_set_colour(c_white);
 }
-if (cubo_ativo()) cubo_desenha_giro();                              // fase-cubo: giro entre as faces

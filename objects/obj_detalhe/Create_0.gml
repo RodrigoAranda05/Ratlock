@@ -1,7 +1,7 @@
 // ===== obj_detalhe: enfeite do plano de fundo (spr_det_*) =====
 // Só desenha: não entra na grade de colisão nem interfere no jogo. O criador de fases cria com
 // {sprite_index, image_index, det (índice em global.detalhes), inf (info_detalhe)}; a animação fica no Draw.
-depth = 95;             // atrás das peças, das pedras e do véu de cor da face (obj_cubo, 90)
+depth = 95;             // atrás das peças e das pedras
 image_speed = 0;
 if (!variable_instance_exists(id, "det")) det = -1;
 // tijolos de fundo ficam na frente das pedras (eles vão em cima do bloco liso)

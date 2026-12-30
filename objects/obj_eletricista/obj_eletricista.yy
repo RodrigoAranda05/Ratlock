@@ -33,8 +33,8 @@
   "resourceVersion":"2.0",
   "solid":false,
   "spriteId":{
-    "name":"spr_ed_guarda_f",
-    "path":"sprites/spr_ed_guarda_f/spr_ed_guarda_f.yy",
+    "name":"spr_esq_parado_f",
+    "path":"sprites/spr_esq_parado_f/spr_esq_parado_f.yy",
   },
   "spriteMaskId":null,
   "visible":true,

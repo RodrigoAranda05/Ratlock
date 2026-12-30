@@ -14,6 +14,7 @@ h = 19;
 velh = 0;               // velocidade horizontal (px/s)
 velv = 0;               // velocidade vertical (px/s)
 max_velh = 80;          // andar
+tempo_quique_h = 0;     // jogado de lado por um slime de parede: por esse tempo o controle não freia o velh
 grav = 900;             // gravidade (px/s²)
 max_velv = 420;         // velocidade máxima de queda
 pulo_forca = -255;      // força do pulo (com a chave na boca é -195)
@@ -30,11 +31,11 @@ tecla_cima = false;             // W / seta pra cima (sobe no cano)
 tempo_coyote = 0;             // tempo extra para pular depois de sair da borda
 buffer_pulo = 0;        // lembra o botão de pulo apertado um pouco antes de tocar o chão
 
-roendo = 0;             // tempo restante roendo um cabo
-cabo_alvo = undefined;
+roendo = 0;             // tempo restante na pose de apagar a tocha
 
 morto = false;
 tempo_morte = 0;
+morte_explodiu = false; morte_t_explosao = 0; morte_kb_vx = 0; morte_kb_vy = 0; morte_particulas = [];
 morte_particulas = [];     // partículas da explosão no estilo celeste quando o rato morre
 desce_plat = 0;         // tempo atravessando uma plataforma de mão única (descendo)
 tempo_derrapa = 0;      // intervalo entre as nuvens de poeira ao virar
@@ -43,7 +44,7 @@ tempo_correndo = 0;     // há quanto tempo está correndo no chão (a derrapada
 derrapando = false;     // freando no chão depois de correr (som + poeira)
 tempo_rastro = 0;       // intervalo entre os grãozinhos de poeira atrás dos pés
 ultimo_passo = -1;      // último quadro da animação de andar que tocou passo
-tempo_impulso = 0;      // fase-cubo: impulso ao entrar por baixo de uma face (o corte do pulo não vale enquanto dura)
+tempo_impulso = 0;      // impulso (braçada na água): o corte do pulo não vale enquanto dura
 esc_x = 1;              // esticar/achatar o desenho (volta sozinho para 1)
 esc_y = 1;
 tempo_baixo_plat = 0;   // há quanto tempo segura S em cima de uma plataforma
@@ -67,8 +68,7 @@ pulo_apertou = false;           // apertou agora (pressionado)
 pulo_segurando = false;      // segurando o pulo (controla a altura)
 tecla_baixo = false;
 cima_teclado = false;
-agarra_apertou = false;           // E: agarrar / soltar o cano
-roi_segurando = false;           // Q: roer cabo (segurando)
+agarra_apertou = false;           // E: agarrar / soltar o cano, ou apagar a tocha
 solta_apertou = false;           // G: soltar / lançar a chave
 
 // Variaveis de estado
@@ -97,7 +97,6 @@ pega_input = function()
     cima_teclado = tecla_cima;      // só o W/seta do teclado agarra o cano sozinho no ar (no controle, só o X/□ agarra)
     tecla_baixo = keyboard_check(ord("S")) or keyboard_check(vk_down);
     agarra_apertou = keyboard_check_pressed(ord("E"));
-    roi_segurando = keyboard_check(ord("Q"));
     solta_apertou = keyboard_check_pressed(ord("G"));
     // controle (Xbox / PlayStation): analógico esquerdo ou direcional anda; A/✕ pula; X/□ agarra o cano;
     // segurar B/○ rói o cabo; Y/△ solta a chave. Para cima no analógico sobe o cano (não pula).
@@ -111,13 +110,12 @@ pega_input = function()
         pulo_apertou = pulo_apertou || pad_apertou(gp_face1);
         pulo_segurando = pulo_segurando || pad_botao(gp_face1);
         agarra_apertou = agarra_apertou || pad_apertou(gp_face3);
-        roi_segurando = roi_segurando || pad_botao(gp_face2);
         solta_apertou = solta_apertou || pad_apertou(gp_face4);
     }
 
     // o resto do jogo (chave, menus) lê as mesmas entradas
     global.teclas.dir = tecla_dir; global.teclas.esq = tecla_esq; global.teclas.cima = pulo_segurando; global.teclas.baixo = tecla_baixo;
-    global.teclas.agarra = false; global.teclas.roi = roi_segurando;
+    global.teclas.agarra = false; global.teclas.roi = false;
     global.teclas.pulo_apertou = pulo_apertou; global.teclas.agarra_apertou = agarra_apertou; global.teclas.solta_apertou = solta_apertou;
 }
 
@@ -193,6 +191,18 @@ empurra_caixas = function()
         // não empurra; quem resolve é o caixas_apoio (sobe em cima ou para de lado)
         if (!retangulos_batem(self, b) || y + h <= b.y + 6) continue;
         var d = (x + w / 2 < b.x + b.w / 2) ? 1 : -1;
+        // slime de parede: encostou no lado de fora dele, é jogado para longe (e um pouco para cima)
+        if (variable_instance_exists(b, "quica") && ((b.lado == 2 && d < 0) || (b.lado == 3 && d > 0)))
+        {
+            x = (d > 0) ? b.x - w : b.x + b.w;
+            velh = -d * 230;
+            velv = min(velv, -200);
+            tempo_quique_h = 0.3; tempo_impulso = 0.25; chao = false;
+            esc_x = 1.18; esc_y = 0.82;
+            face = -d;
+            b.pisado(1);
+            continue;
+        }
         var quanto = (d > 0) ? x + w - b.x : b.x + b.w - x;
         if (b.move(d * quanto, 0))
         {
@@ -216,12 +226,24 @@ caixas_apoio = function()
         var pela_esq = x + w - b.x;             // quanto entrou pela esquerda da caixa
         var pela_dir = b.x + b.w - x;
         var lado = min(pela_esq, pela_dir);
-        if (velv >= 0 && em_cima <= 10)
+        // caixa baixa (ossos): empurrando não sobe nela; só sobe quem vem de cima (no quadro anterior estava acima)
+        if (velv >= 0 && em_cima <= 10 && (em_cima <= min(10, b.h - 4) || livre_y + h <= b.y + 1))
         {
             // sobe na caixa só se couber em cima dela (caixa embaixo de um teto baixo: não sobe, fica do lado)
             var _y0b = y;
             y = b.y - h;
-            if (tile_sobreposto(self, solido_rato) == undefined) { velv = 0; chao = true; }
+            if (tile_sobreposto(self, solido_rato) == undefined)
+            {
+                velv = 0; chao = true;
+                if (variable_instance_exists(b, "quica") && b.lado == 0)
+                {
+                    // slime: quica (segurando o pulo vai mais alto); o corte do pulo não vale enquanto sobe
+                    velv = pulo_segurando ? -SLIME_QUIQUE * 1.25 : -SLIME_QUIQUE;
+                    chao = false; tempo_impulso = 0.35; tempo_coyote = 0; buffer_pulo = 0;
+                    esc_x = 0.82; esc_y = 1.18;
+                    b.pisado(1);
+                }
+            }
             else y = _y0b;
         }
         else if (velv < 0 && em_baixo <= 8 && em_baixo < lado)
@@ -230,7 +252,12 @@ caixas_apoio = function()
             var _y0 = y;
             y = b.y + b.h;
             if (tile_sobreposto(self, solido_rato) != undefined) y = _y0;
-            else velv = 0;
+            else
+            {
+                velv = 0;
+                // slime de teto: joga para baixo
+                if (variable_instance_exists(b, "quica") && b.lado == 1) { velv = 240; esc_x = 1.18; esc_y = 0.82; b.pisado(1); }
+            }
         }
         if (retangulos_batem(self, b))
         {
@@ -243,26 +270,20 @@ caixas_apoio = function()
     }
 }
 
-// ---------- tentativa de roer um cabo ----------
-tenta_roer = function()
+// ---------- E perto de uma tocha acesa: apaga, e ela não acende mais (tem prioridade sobre o cano) ----------
+tenta_apagar = function()
 {
-    if (roi_segurando && (chao || escalando != 0))
+    if (!agarra_apertou) return false;
+    for (var q = 0; q < array_length(global.tochas); q++)
     {
-        if (global.tem_chave)
+        var t = global.tochas[q];
+        if (!instance_exists(t) || !t.acesa) continue;
+        if (retangulos_batem(self, {x: t.x - 3, y: t.y - 4, w: 22, h: 24}))
         {
-            // com a chave na boca não dá para roer
-        }
-        else
-        {
-            for (var q = 0; q < array_length(global.cabos); q++)
-            {
-                var c = global.cabos[q];
-                if (!c.roido && point_distance(c.x, c.y, x + w / 2, y + h / 2) < 24)
-                {
-                    roendo = 0.6; cabo_alvo = c; velh = 0;
-                    return true;
-                }
-            }
+            t.apaga();
+            roendo = 0.25; velh = 0;        // um instante na pose de morder (abafando o fogo)
+            agarra_apertou = false;
+            return true;
         }
     }
     return false;
@@ -298,10 +319,25 @@ morre = function()
     }
     if (!global.cheat) global.stats.mortes++;
     morto = true; tempo_morte = 0; velv = 0; velh = 0; escalando = 0; roendo = 0;
-    global.mortes++; global.mortes_fase++; global.piscada = 0.5;
+    global.mortes++; global.mortes_fase++;
+    // 1) leva o golpe: trava um instante (hitstop), é jogado para trás piscando branco e girando;
+    // 2) depois explode em pedaços (explode_morte, chamado pelo estado_morto)
+    morte_kb_vx = -face * 110;
+    morte_kb_vy = -170;
+    morte_explodiu = false;
+    morte_particulas = [];
+    toca_som("snd_pouso", 1, 0.6);
+    treme(0.35);
+}
+
+// a explosão do fim da morte: flash, som e os pedaços voando
+explode_morte = function()
+{
+    morte_explodiu = true;
+    morte_t_explosao = tempo_morte;
     toca_som("snd_morte");
     treme(0.8);
-    // explosão em 8 direções (estilo celeste): o rato some e viram pedaços
+    global.piscada = 0.35;
     var cx_e = x + w / 2, cy_e = y + h / 2;
     morte_particulas = [];
     for (var k = 0; k < 8; k++)
@@ -358,6 +394,18 @@ verifica_dutos = function()
 estado_morto = function()
 {
     tempo_morte += DT;
+    // voando para trás (depois do hitstop) até explodir
+    if (!morte_explodiu)
+    {
+        if (tempo_morte > 0.07)
+        {
+            morte_kb_vy += 700 * DT;
+            if (move_x_grade(self, morte_kb_vx * DT, solido_rato)) morte_kb_vx = -morte_kb_vx * 0.3;
+            if (move_y_grade(self, morte_kb_vy * DT, solido_rato)) morte_kb_vy = 0;
+        }
+        if (tempo_morte > 0.38) explode_morte();
+        return;
+    }
     // atualiza as partículas da explosão (gravidade e atrito leve)
     for (var k = 0; k < array_length(morte_particulas); k++)
     {
@@ -368,7 +416,7 @@ estado_morto = function()
         p.y += p.vy * DT;
         p.vida -= DT;
     }
-    if (tempo_morte > 0.7) { global.fase_nova = false; vai_para(-1); }
+    if (tempo_morte - morte_t_explosao > 0.7) { global.fase_nova = false; vai_para(-1); }
 }
 
 estado_teleporte = function()
@@ -393,12 +441,6 @@ estado_teleporte = function()
 estado_roendo = function()
 {
     roendo -= DT;
-    if (random(1) < 0.4) faiscas(cabo_alvo.x, cabo_alvo.y, 1);
-    if (roendo <= 0)
-    {
-        cabo_alvo.corta();
-        cabo_alvo = undefined;
-    }
 }
 
 // Escalando o cano: W sobe, S desce, A/D andam de lado, espaço pula para fora, E solta.
@@ -421,11 +463,14 @@ estado_escalando = function()
     if (tecla_cima) d = -1;
     else if (tecla_baixo) d = 1;
     if (d > 0 && gnd) { escalando = 0; return false; }
-    if (d < 0 && !tile_escalavel(col_cipo, floor((y + h - 6) / TL)))
+    // topo do cano = nem a cabeça nem os pés estão mais na frente do cano (o rato passou da ponta de cima).
+    // (Antes olhava só os pés: pendurado embaixo da ponta de baixo de um cano, ou num cano deitado,
+    // ele achava que tinha chegado ao topo e soltava.)
+    if (d < 0 && !tile_escalavel(col_cipo, floor((y + 2) / TL)) && !tile_escalavel(col_cipo, floor((y + h - 6) / TL)))
     {
-        // chegou no topo do cano. Com teto logo acima não tem para onde subir: fica parado agarrado
-        // (antes ele dava o pulinho, batia no teto, caía, agarrava de novo e ficava entrando e saindo)
-        if (tile_sobreposto({x: x, y: y - 6, w: w, h: h}, solido_rato) != undefined) return true;
+        // chegou no topo do cano. Só dá o pulinho para subir na borda se couber o rato inteiro em cima;
+        // com teto perto ele fica parado agarrado (antes pulava, batia a cabeça e soltava o cano sozinho)
+        if (tile_sobreposto({x: x, y: y - h - 2, w: w, h: h + 2}, solido_rato) != undefined) return true;
         // com espaço: um pulinho para subir na borda
         velh = ax * 80; velv = -170; escalando = 0; tempo_largou_cano = 0.2;
         saiu_pelo_topo = true;          // segurando W, não agarra de novo sozinho até soltar a tecla
@@ -502,7 +547,8 @@ aplica_velocidade = function()
     var tv = escondido ? 0 : ax * max_velh * (nadando ? 0.65 : 1);
     // atrito: soltar a direção no chão escorrega um pouquinho (derrapada); virar ou acelerar responde rápido
     var _taxa = chao ? ((ax == 0) ? 11 : 20) : 10;
-    velh += (tv - velh) * min(1, DT * _taxa);
+    if (tempo_quique_h > 0) { tempo_quique_h -= DT; velh *= (1 - DT * 1.5); }     // voando do slime de parede
+    else velh += (tv - velh) * min(1, DT * _taxa);
     if (ax != 0 && !escondido) face = ax;
 
     // plataforma de mão única: só S + pulo desce atravessando (só segurar S não desce: dá para se esconder no barril)
@@ -645,7 +691,7 @@ passo = function()
     if (teleporte != undefined) { estado_teleporte(); return; }
     if (roendo > 0) { estado_roendo(); return; }
     detecta_cipo();
-    if (tenta_roer()) return;
+    if (tenta_apagar()) return;
     alterna_agarrar();
     if (escalando != 0)
     {

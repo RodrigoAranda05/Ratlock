@@ -21,7 +21,7 @@ function formata_tempo(_t)
 function desenha_rect(_x, _y, _w, _h, _c)
 {
     if (_x <= 0 && _y <= 0 && _x + _w >= VW && _y + _h >= VH) { _x = global.gui_bx; _y = global.gui_by; _w = global.gui_bw; _h = global.gui_bh; }
-    draw_sprite_ext(spr_pixel, 0, _x, _y, _w, _h, 0, cor_rgb(_c), 1);
+    draw_sprite_ext(spr_pixel, 0, _x, _y, _w, _h, 0, cor_rgb(_c), draw_get_alpha());
 }
 
 function desenha_rect_alfa(_x, _y, _w, _h, _c, _a)
@@ -204,7 +204,7 @@ function desenha_fps()
     {
         global.fps_t = 0.5;
         global.fps_txt = "FPS " + string(fps) + "  (" + string(round(fps_real)) + ")";
-        global.fps_cor = (fps >= game_get_speed(gamespeed_fps) - 2) ? 0x4ade80 : ((fps >= 40) ? 0xffd84a : 0xff6b5e);
+        global.fps_cor = (fps >= game_get_speed(gamespeed_fps) - 2) ? 0x4ade80 : ((fps >= 40) ? 0xd9dee4 : 0xff6b5e);
     }
     var w = largura_texto(global.fps_txt, 8) + 8;
     desenha_rect_alfa(VW - w - 2, 2, w, 11, 0x05080e, 0.7);
@@ -236,13 +236,13 @@ function mostra_aviso(_s, _t)
 }
 
 // painel arredondado semitransparente do HUD (layout 480x272)
-function desenha_painel(_x, _y, _w, _h, _alfa = 0.82, _borda = 0x5a4f6e)
+function desenha_painel(_x, _y, _w, _h, _alfa = 0.82, _borda = 0x565656)
 {
     // painel em pixels com os cantos cortados (sem borda redonda suavizada), nas cores dos menus
     _x = round(_x); _y = round(_y); _w = round(_w); _h = round(_h);
-    desenha_rect_alfa(_x + 1, _y, _w - 2, 1, 0x0e0a13, _alfa);
-    desenha_rect_alfa(_x, _y + 1, _w, _h - 2, 0x0e0a13, _alfa);
-    desenha_rect_alfa(_x + 1, _y + _h - 1, _w - 2, 1, 0x0e0a13, _alfa);
+    desenha_rect_alfa(_x + 1, _y, _w - 2, 1, 0x0c0c0c, _alfa);
+    desenha_rect_alfa(_x, _y + 1, _w, _h - 2, 0x0c0c0c, _alfa);
+    desenha_rect_alfa(_x + 1, _y + _h - 1, _w - 2, 1, 0x0c0c0c, _alfa);
     var ab = min(1, _alfa + 0.1);
     desenha_rect_alfa(_x + 1, _y, _w - 2, 1, _borda, ab);
     desenha_rect_alfa(_x + 1, _y + _h - 1, _w - 2, 1, _borda, ab);
@@ -292,8 +292,7 @@ function desenha_dicas(_y, _itens)
         else
         {
             wt = largura_texto(lista[k][0], 8) + 10;
-            desenha_painel(xx, _y - 6, wt, 12, 0.9);
-            desenha_texto(lista[k][0], xx + wt / 2, _y + 0.5, COR_SEL, "center", 8);
+            desenha_tecla_teclado(xx, _y, wt, lista[k][0]);
         }
         if (lista[k][1] == "") { xx += wt + 2; continue; }
         xx += wt + 4;
@@ -437,7 +436,7 @@ function faiscas(_x, _y, _n)
             vx: (random(1) - 0.5) * 90,
             vy: -random(1) * 80,
             l: 0.5, l0: 0.5, g: 300, t: 2, k: "f",
-            c: (random(1) < 0.5) ? 0xffd84a : 0xffffff
+            c: (random(1) < 0.5) ? 0xd9dee4 : 0xffffff
         });
     }
 }
@@ -463,8 +462,8 @@ function estouro_brilhos(_x, _y, _n, _vel, _cores)
 // queijo: um anel dourado e poucos brilhos que abrem e param no ar
 function efeito_queijo(_x, _y)
 {
-    part(_x, _y, 0, 0, 0.3, 0, "r", 0xffd84a, 12);
-    estouro_brilhos(_x, _y, 6, 70, [0xffd84a, 0xffe9a0]);
+    part(_x, _y, 0, 0, 0.3, 0, "r", 0xd9dee4, 12);
+    estouro_brilhos(_x, _y, 6, 70, [0xd9dee4, 0xdce0e7]);
 }
 
 // botão: alguns quadradinhos da cor do botão pulando para cima
@@ -481,8 +480,8 @@ function efeito_botao(_x, _y, _cor)
 // chave: anelzinho claro
 function efeito_chave(_x, _y)
 {
-    part(_x, _y, 0, 0, 0.25, 0, "r", 0xffe9a0, 9);
-    estouro_brilhos(_x, _y, 4, 50, [0xffd84a]);
+    part(_x, _y, 0, 0, 0.25, 0, "r", 0xdce0e7, 9);
+    estouro_brilhos(_x, _y, 4, 50, [0xd9dee4]);
 }
 
 // duto: um pouco de poeira (entrada e saída)
@@ -577,7 +576,9 @@ function formata_duracao(_t)
 function desenha_fundo_tela(_quadro, _a = 1)
 {
     // o mesmo fundo de todas as telas de menu: o calabouço (parado onde a escolha de fases deixou)
-    desenha_fundo_masmorra(variable_global_exists("fundo_rol") ? global.fundo_rol : 0);
+    // mesmo fundo da tela inicial (coroa de prata + poeira), um pouco escurecido para o texto ler bem
+    desenha_fundo_coroa();
+    desenha_rect_alfa(0, 0, VW, VH, 0x08080a, 0.45);
 }
 
 
@@ -606,11 +607,11 @@ function desenha_popup_sair()
     // caixa escura e plana com borda dourada (mesmo clima do menu principal)
     var bx = 110, by = round(74 + (1 - e) * 18), bw = 260, bh = 112;
     desenha_rect_alfa(bx + 3, by + 4, bw, bh, 0x000000, 0.35);         // sombra
-    desenha_rect_alfa(bx, by, bw, bh, 0x0e0a13, 0.96);
-    desenha_rect(bx, by, bw, 1, 0x5a4f6e);
-    desenha_rect(bx, by + bh - 1, bw, 1, 0x5a4f6e);
-    desenha_rect(bx, by, 1, bh, 0x5a4f6e);
-    desenha_rect(bx + bw - 1, by, 1, bh, 0x5a4f6e);
+    desenha_rect_alfa(bx, by, bw, bh, 0x0c0c0c, 0.96);
+    desenha_rect(bx, by, bw, 1, 0x565656);
+    desenha_rect(bx, by + bh - 1, bw, 1, 0x565656);
+    desenha_rect(bx, by, 1, bh, 0x565656);
+    desenha_rect(bx + bw - 1, by, 1, bh, 0x565656);
     desenha_rect_alfa(bx + 1, by + 1, bw - 2, 1, 0xffffff, 0.22);
     // título e subtítulo
     desenha_texto("SAIR DO JOGO?", VW / 2, by + 24, COR_SEL, "center", 15, bw - 20);
@@ -755,13 +756,15 @@ function desenha_fundo_menu_tela(_alfa = 0.68)
         desenha_rect_alfa(0, 0, VW, VH, 0x08060b, 0.88);
         return;
     }
-    desenha_fundo_masmorra(variable_global_exists("fundo_rol") ? global.fundo_rol : 0);
+    // mesmo fundo da tela inicial (coroa de prata + poeira), um pouco escurecido para o texto ler bem
+    desenha_fundo_coroa();
+    desenha_rect_alfa(0, 0, VW, VH, 0x08080a, 0.45);
 }
 
 
 // item das telas em lista: t = texto, v = valor depois de ":" (opcional), cv = cor do valor,
 // bloq = bloqueado (apagado), est = [3 estrelas] (opcional), est_txt = contagem com uma estrela (opcional), queijo = -1 sem / 0 não / 1 sim
-function item_lista(_t, _v = "", _cv = 0xf3efe6, _bloq = false)
+function item_lista(_t, _v = "", _cv = 0xe3e8ef, _bloq = false)
 {
     return {t: _t, v: _v, cv: _cv, bloq: _bloq, est: undefined, est_txt: "", queijo: -1, ic: -1};
 }
@@ -799,7 +802,7 @@ function desenha_itens_centro(_itens, _cursor, _y0, _passo, _z = 12)
         var sel = (k == _cursor);
         var yy = _y0 + k * _passo - ((sel && !is_undefined(an)) ? sel_pulo(an) : 0);
         var z = _z;
-        var cor = it.bloq ? 0x4a4458 : (sel ? COR_SEL : ((_cursor < 0) ? 0xa9a3bd : COR_NSEL));
+        var cor = it.bloq ? 0x484848 : (sel ? COR_SEL : ((_cursor < 0) ? 0xa8a8a8 : COR_NSEL));
         var txt = tr(it.t) + ((it.v != "") ? ":  " : "");
         var wi = (variable_struct_exists(it, "ic") && it.ic >= 0) ? 16 : 0;
         var fi = variable_struct_exists(it, "fi");          // valor com a fonte dos nomes das línguas
@@ -898,28 +901,26 @@ function desenha_tela_vitoria()
     if (!variable_global_exists("vit_som")) global.vit_som = [false, false, false];
     var jogador = (global.modo == "teste" || global.modo == "custom");
 
-    desenha_rect_alfa(0, 0, VW, VH, 0x08060b, 0.86 * min(1, t / 0.2));
+    desenha_rect_alfa(0, 0, VW, VH, 0x08080a, 0.8 * min(1, t / 0.2));
 
     // painel sobe um pouco ao aparecer
     var e = 1 - power(1 - min(1, t / 0.3), 3);
     var pw = 300, ph = jogador ? 112 : ((global.queijo_fase >= 0) ? 136 : 118);
     var px = round(cx - pw / 2);
-    var py = round(80 + (1 - e) * 20);
+    var py = round(40 + (1 - e) * 12);
     draw_set_alpha(e);
-    desenha_rect_alfa(px + 3, py + 4, pw, ph, 0x000000, 0.4);
-    desenha_painel_menu(px, py, pw, ph);
-    desenha_texto("FASE CONCLUÍDA", cx, py + 22, COR_SEL, "center", 16, pw - 20);
-    desenha_rect_alfa(cx - 90, py + 36, 180, 1, COR_SEL, 0.35);
+    // estilo simples (como o Alien Escape): sem painel, só o título, as estrelas e as metas soltas no véu
+    desenha_texto("FASE CONCLUÍDA", cx, py + 22, COR_SEL, "center", 20, pw);
     draw_set_alpha(1);
     if (e < 0.05) return;
 
-    var x_rot = px + 34, x_val = px + pw - 18;
+    var x_rot = px + 64, x_val = px + pw - 48;
     if (jogador)
     {
         var a2 = clamp((t - 0.25) / 0.2, 0, 1);
         draw_set_alpha(a2);
-        vitoria_linha(x_rot, x_val, py + 54, "Tempo", formata_seg(global.tempo_fase), COR_SEL, -1);
-        vitoria_linha(x_rot, x_val, py + 72, "mortes", string(global.mortes_fase), COR_SEL, -1);
+        vitoria_linha(x_rot, x_val, py + 64, "Tempo", formata_seg(global.tempo_fase), COR_SEL, -1);
+        vitoria_linha(x_rot, x_val, py + 82, "mortes", string(global.mortes_fase), COR_SEL, -1);
         var st_txt = "Fase do jogador", st_cor = COR_NSEL;
         if (global.modo == "teste")
         {
@@ -938,7 +939,8 @@ function desenha_tela_vitoria()
     var est = global.estrelas_fase;
     var metas = metas_da_fase(L);
     var feitos = [string(global.mortes_fase), formata_seg(global.tempo_fase), ""];
-    if (L.objetivo3 == "cabo") feitos[2] = string(global.cabos_roidos);
+    if (L.objetivo3 == "pulos") feitos[2] = string(global.pulos_fase);
+    else if (L.objetivo3 == "cabo") feitos[2] = string(global.tochas_apagadas);
     else if (L.objetivo3 == "chave") feitos[2] = string(global.chaves_soltas);
     else feitos[2] = formata_seg(global.tempo_fase);
     for (var k = 0; k < 3; k++)
@@ -946,22 +948,21 @@ function desenha_tela_vitoria()
         var a = clamp((t - 0.25 - k * 0.08) / 0.2, 0, 1);
         if (a <= 0) continue;
         draw_set_alpha(a);
-        vitoria_linha(x_rot, x_val, py + 54 + k * 18, metas[k], feitos[k], est[k] ? COR_SEL : 0xd98c8c, est[k] ? 1 : 0);
+        vitoria_linha(x_rot, x_val, py + 104 + k * 16, metas[k], feitos[k], est[k] ? COR_SEL : 0x5d6066, est[k] ? 1 : 0);
         draw_set_alpha(1);
     }
     if (global.queijo_fase >= 0)
     {
         var aq = clamp((t - 0.5) / 0.2, 0, 1);
         draw_set_alpha(aq);
-        desenha_rect_alfa(px + 16, py + 106, pw - 32, 1, COR_SEL, 0.12);
-        desenha_icone_queijo(x_rot - 14, py + 120, global.queijo_fase == 1);
-        desenha_texto((global.queijo_fase == 1) ? "Queijo coletado!" : "Queijo não coletado", x_rot, py + 120, (global.queijo_fase == 1) ? COR_SEL : 0x5e5870, "left", 10);
+        desenha_icone_queijo(x_rot - 14, py + 158, global.queijo_fase == 1);
+        desenha_texto((global.queijo_fase == 1) ? "Queijo coletado!" : "Queijo não coletado", x_rot, py + 158, (global.queijo_fase == 1) ? COR_SEL : 0x5d5d5d, "left", 10);
         draw_set_alpha(1);
     }
 
     // estrelas grandes em cima do painel: estouram uma a uma; as conquistadas tocam um "plim" cada vez mais agudo
     var sx = [cx - 40, cx, cx + 40];
-    var sy = [py - 4, py - 12, py - 4];
+    var sy = [py + 66, py + 60, py + 66];
     var se = [1.2, 1.45, 1.2];
     var sa = [12, 0, -12];
     for (var k = 0; k < 3; k++)
@@ -998,7 +999,8 @@ function vitoria_linha(_x_rot, _x_val, _y, _rot, _val, _cor_val, _est)
 function metas_da_fase(_L)
 {
     var t3;
-    if (_L.objetivo3 == "cabo") t3 = "Sem roer cabos";
+    if (_L.objetivo3 == "pulos") t3 = trf("Em até {0} pulos", _L.meta);
+    else if (_L.objetivo3 == "cabo") t3 = "Sem apagar tochas";
     else if (_L.objetivo3 == "chave") t3 = "Sem soltar a chave";
     else t3 = trf("Em até {0}s", round(_L.tempo_par * 0.65));
     return ["Sem morrer", trf("Em até {0}s", _L.tempo_par), t3];
@@ -1019,9 +1021,9 @@ function cfg_grupo(_t, _y)
     desenha_rect_alfa(CFG_X0 + w + 6, _y, CFG_X1 - CFG_X0 - w - 6, 1, COR_GRUPO, 0.3);
 }
 // _tipo: "lista" (valor com ‹ › quando escolhido), "vol" (barrinha de 10), "botao" (sem valor), "fonte" (valor com a fonte das línguas)
-function cfg_linha(_y, _rot, _val, _sel, _tipo = "lista", _cor_val = 0xf3efe6, _apagado = false)
+function cfg_linha(_y, _rot, _val, _sel, _tipo = "lista", _cor_val = 0xe3e8ef, _apagado = false)
 {
-    var cor = _apagado ? 0x4a4458 : (_sel ? COR_SEL : COR_NSEL);
+    var cor = _apagado ? 0x484848 : (_sel ? COR_SEL : COR_NSEL);
     var pulo = 0;
     if (_sel)
     {
@@ -1041,7 +1043,7 @@ function cfg_linha(_y, _rot, _val, _sel, _tipo = "lista", _cor_val = 0xf3efe6, _
         for (var k = 0; k < 10; k++)
         {
             var bx = CFG_X1 - 10 * 7 + k * 7;
-            desenha_rect(bx, _y - 3, 5, 6, (k < cheios) ? (_sel ? COR_SEL : COR_NSEL) : 0x2a2433);
+            desenha_rect(bx, _y - 3, 5, 6, (k < cheios) ? (_sel ? COR_SEL : COR_NSEL) : 0x282828);
         }
         desenha_texto(string(round(_val * 100)) + "%", CFG_X1 - 10 * 7 - 6, _y, _sel ? COR_SEL : COR_NSEL, "right", 9);
         return;
@@ -1114,7 +1116,7 @@ function desenha_creditos()
     ylin += maior;
     // "Obrigado por jogar!" no meio do espaço que sobra até o rodapé
     desenha_texto("Obrigado por jogar!", VW / 2, round((ylin + VH - 22) / 2), COR_GRUPO, "center", 12);
-    desenha_texto("V" + JOGO_VERSAO, 8, VH - 10, 0x5e5870, "left", 8);
+    desenha_texto("V" + JOGO_VERSAO, 8, VH - 10, 0x5d5d5d, "left", 8);
     desenha_dicas(256, [["Esc", "voltar"]]);
 }
 
@@ -1159,7 +1161,8 @@ function desenha_escolha_fases()
     var rol = round(global.sel_rol_v);
     // fundo do calabouço andando com a fileira (paralaxe); as outras telas ficam com ele parado aqui
     global.fundo_rol = global.sel_rol_v;
-    desenha_fundo_masmorra(global.fundo_rol);
+    desenha_fundo_coroa();                                       // mesmo fundo da tela inicial
+    desenha_rect_alfa(0, 0, VW, VH, 0x08080a, 0.45);
     var t = current_time / 1000;
     for (var i = 0; i < n; i++)
     {
@@ -1171,13 +1174,13 @@ function desenha_escolha_fases()
         // cartão escuro e translúcido com borda fininha (estilo do menu); o escolhido fica um pouco mais claro
         desenha_cartao_menu(xx, yy, cw, ch, sel, lock);
         // número grande
-        desenha_texto(string(i + 1), xx + cw / 2, yy + ch / 2 - 6, lock ? 0x3e3a4c : (sel ? COR_SEL : COR_NSEL), "center", 30);
+        desenha_texto(string(i + 1), xx + cw / 2, yy + ch / 2 - 6, lock ? 0x3d3d3d : (sel ? COR_SEL : COR_NSEL), "center", 30);
         if (lock)
         {
             // cadeado
             var lx = xx + cw / 2 - 5, ly = yy + ch - 22;
-            desenha_rect(lx + 2, ly - 5, 6, 2, 0x3e3a4c); desenha_rect(lx + 2, ly - 5, 2, 6, 0x3e3a4c); desenha_rect(lx + 6, ly - 5, 2, 6, 0x3e3a4c);
-            desenha_rect(lx, ly, 10, 8, 0x3e3a4c); desenha_rect(lx + 4, ly + 2, 2, 3, 0x0e0a13);
+            desenha_rect(lx + 2, ly - 5, 6, 2, 0x3d3d3d); desenha_rect(lx + 2, ly - 5, 2, 6, 0x3d3d3d); desenha_rect(lx + 6, ly - 5, 2, 6, 0x3d3d3d);
+            desenha_rect(lx, ly, 10, 8, 0x3d3d3d); desenha_rect(lx + 4, ly + 2, 2, 3, 0x0c0c0c);
         }
         else
         {
@@ -1218,7 +1221,7 @@ function desenha_fundo_coroa()
     var k = max(1, floor(min(ww / sw, wh / sh)));
     var xs = floor((ww - sw * k) / 2), ys = wh - sh * k;
     draw_sprite_ext(global.spr_menu_coroa, 0, (xs - gui_ox()) / g, (ys - gui_oy()) / g, k / g, k / g, 0, c_white, 1);
-    fundo_poeira(0, 0xc9a08a, 70);
+    fundo_poeira(0, 0xa1a5aa, 70);
 }
 
 // poeira subindo devagar (sem estado: a posição vem do tempo); _rol desloca junto com o cenário
@@ -1245,7 +1248,7 @@ function fundo_poeira(_rol, _cor, _n)
 function desenha_fundo_masmorra(_rol)
 {
     // parede lisa na cor da paleta dos menus (sem o oval de luz)
-    desenha_rect(0, 0, VW, VH, 0x0c0911);
+    desenha_rect(0, 0, VW, VH, 0x0b0b0b);
     // uma camada só de tijolos, poucos, andando com a fileira de fases (paralaxe)
     fundo_tijolos(_rol * 0.3, 36, 18, 9, 0.22, 3);
     // janelas da prisão e tochas na parede, andando junto com os tijolos
@@ -1264,23 +1267,23 @@ function fundo_decor(_o)
         // janela: moldura de pedra com os cantos de cima cortados, fundo azulado e grades
         var jx = bx + 50, jy = 30 + floor(sorteio_fixo(i * 3 + 1) * 14);
         var jw = 26, jh = 34;
-        desenha_rect(jx - 3, jy - 1, jw + 6, jh + 4, 0x0e0a13);
-        desenha_rect(jx - 2, jy - 3, jw + 4, 2, 0x0e0a13);
+        desenha_rect(jx - 3, jy - 1, jw + 6, jh + 4, 0x0c0c0c);
+        desenha_rect(jx - 2, jy - 3, jw + 4, 2, 0x0c0c0c);
         desenha_rect(jx, jy, jw, jh, 0x10132a);
         desenha_rect(jx + 2, jy - 1, jw - 4, 1, 0x10132a);
         desenha_rect_alfa(jx, jy, jw, jh, 0x2a3a66, 0.22 + 0.04 * sin(t * 0.8 + i));
-        for (var g = 0; g < 4; g++) desenha_rect(jx + 2 + g * 7, jy - 1, 2, jh + 1, 0x241b2e);
-        desenha_rect(jx, jy + 11, jw, 2, 0x241b2e);
-        desenha_rect(jx - 3, jy + jh + 3, jw + 6, 2, 0x241b2e);        // parapeito
+        for (var g = 0; g < 4; g++) desenha_rect(jx + 2 + g * 7, jy - 1, 2, jh + 1, 0x202020);
+        desenha_rect(jx, jy + 11, jw, 2, 0x202020);
+        desenha_rect(jx - 3, jy + jh + 3, jw + 6, 2, 0x202020);        // parapeito
         // tocha na parede, mais para baixo
         var tx = bx + 170, ty = 118 + floor(sorteio_fixo(i * 3 + 2) * 10);
-        desenha_rect(tx - 4, ty + 8, 8, 3, 0x241b2e);
+        desenha_rect(tx - 4, ty + 8, 8, 3, 0x202020);
         desenha_rect(tx - 1, ty + 2, 3, 9, 0x4a3328);
         var fl = sin(t * 11 + i * 3) * 0.5 + sin(t * 17 + i) * 0.5;
         var hf = 7 + round(fl * 1.5);
         desenha_rect(tx - 3, ty + 5 - hf, 7, hf - 1, 0xd8572a);
         desenha_rect(tx - 2, ty + 3 - hf, 5, hf - 1, 0xff9a3c);
-        desenha_rect(tx - 1, ty + 6 - hf, 3, hf - 4, 0xffe3a0);
+        desenha_rect(tx - 1, ty + 6 - hf, 3, hf - 4, 0xd8dde4);
         array_push(tochas, [tx + 0.5, ty - 2, fl]);
     }
     // brilho das tochas (num modo de mistura só)
@@ -1309,7 +1312,7 @@ function fundo_tijolos(_o, _w, _h, _g, _dens, _sem)
         {
             if (sorteio_fixo(i * 7.13 + r * 131.7 + _sem) > _dens) continue;
             var tx = round(i * pw + desl - _o);
-            var c = 0x16101e;
+            var c = 0x131313;
             // tijolo com os cantos arredondados
             desenha_rect(tx + 2, ty, _w - 4, 1, c);
             desenha_rect(tx + 1, ty + 1, _w - 2, 1, c);
@@ -1342,7 +1345,7 @@ function desenha_extras()
         var cx = xx + cw / 2;
         // ícone
         var iy = yy + 44;
-        var c1 = sel ? COR_SEL : COR_NSEL, c2 = sel ? 0x2a2032 : 0x1a1420;
+        var c1 = sel ? COR_SEL : COR_NSEL, c2 = sel ? 0x252525 : 0x171717;
         if (k == 0)
         {
             // cronômetro: o ponteiro gira
@@ -1371,8 +1374,8 @@ function desenha_extras()
             }
         }
         desenha_texto(opcoes[k][0], cx, yy + 82, sel ? COR_SEL : COR_NSEL, "center", 13, cw - 10);
-        desenha_texto(opcoes[k][1], cx, yy + 100, sel ? 0xb9b2cc : 0x6f6987, "center", 8, cw - 10);
-        desenha_texto(opcoes[k][2], cx, yy + 110, sel ? 0xb9b2cc : 0x6f6987, "center", 8, cw - 10);
+        desenha_texto(opcoes[k][1], cx, yy + 100, sel ? 0xb7b7b7 : 0x6e6e6e, "center", 8, cw - 10);
+        desenha_texto(opcoes[k][2], cx, yy + 110, sel ? 0xb7b7b7 : 0x6e6e6e, "center", 8, cw - 10);
     }
     desenha_cantos("extras", x0 + global.ext_cursor * (cw + vao) + cw / 2, y0 + ch / 2, cw / 2 + 5, ch / 2 + 5);
     // recorde do desafio embaixo
@@ -1396,9 +1399,9 @@ function desenha_aviso_menu()
 
 // ===== estilo das opções (igual à tela inicial) =====
 // escolhida: bege claro entre barrinhas [ ]; as outras: lilás apagado
-#macro COR_SEL 0xf0d2a8
-#macro COR_NSEL 0x8a84a3
-#macro COR_GRUPO 0xc9a08a
+#macro COR_SEL 0xf2f5fa
+#macro COR_NSEL 0x898989
+#macro COR_GRUPO 0xa1a5aa
 
 // mistura duas cores 0xRRGGBB (k = 0 dá _a, 1 dá _b)
 function mistura_hex(_a, _b, _k)
@@ -1510,18 +1513,27 @@ function sel_pulo(_a)
 // o escolhido fica um pouco mais claro (os cantos dourados vêm de desenha_cantos)
 function desenha_cartao_menu(_x, _y, _w, _h, _sel, _lock)
 {
-    desenha_rect_alfa(_x + 2, _y + 3, _w, _h, 0x000000, 0.35);
-    desenha_rect_alfa(_x, _y, _w, _h, _lock ? 0x0b0810 : (_sel ? 0x241b2e : 0x150f1c), 0.92);
-    var cb = _lock ? 0x2a2433 : (_sel ? 0x6a5f80 : 0x3a3248);
-    desenha_rect(_x, _y, _w, 1, cb);
-    desenha_rect(_x, _y + _h - 1, _w, 1, cb);
-    desenha_rect(_x, _y, 1, _h, cb);
-    desenha_rect(_x + _w - 1, _y, 1, _h, cb);
-    if (_sel) desenha_rect_alfa(_x + 1, _y + 1, _w - 2, 1, 0xffffff, 0.08);
+    // placa de pedra/ferro no estilo da coroa: contorno preto, cantos cortados, chanfro claro em cima/esquerda e escuro embaixo/direita
+    _x = round(_x); _y = round(_y);
+    desenha_rect_alfa(_x + 2, _y + 3, _w, _h, 0x000000, 0.4);
+    var fundo = _lock ? 0x0f0f11 : (_sel ? 0x2a2b30 : 0x1b1c20);
+    var luz = _lock ? 0x232327 : (_sel ? 0xb4bac4 : 0x50535a);
+    var som = _lock ? 0x070708 : (_sel ? 0x5a5e66 : 0x0c0c0e);
+    desenha_rect(_x + 1, _y, _w - 2, _h, 0x000000);
+    desenha_rect(_x, _y + 1, _w, _h - 2, 0x000000);
+    desenha_rect(_x + 1, _y + 1, _w - 2, _h - 2, fundo);
+    desenha_rect(_x + 2, _y + 1, _w - 4, 1, luz);
+    desenha_rect(_x + 1, _y + 2, 1, _h - 4, luz);
+    desenha_rect(_x + 2, _y + _h - 2, _w - 4, 1, som);
+    desenha_rect(_x + _w - 2, _y + 2, 1, _h - 4, som);
+    // rebites nos cantos
+    var rv = _lock ? 0x2a2a2e : (_sel ? 0xdfe3ea : 0x6b6f77);
+    desenha_rect(_x + 4, _y + 4, 2, 2, rv); desenha_rect(_x + _w - 6, _y + 4, 2, 2, rv);
+    desenha_rect(_x + 4, _y + _h - 6, 2, 2, rv); desenha_rect(_x + _w - 6, _y + _h - 6, 2, 2, rv);
 }
 
 // cursor do mouse do jogo (só no editor de fases): setinha de pixel bege; em cima de algo clicável
-// (botões, abas, paleta, faces do cubo) vira uma mãozinha apontando. Contorno escuro.
+// (botões, abas, paleta) vira uma mãozinha apontando. Contorno escuro.
 function desenha_cursor_mouse()
 {
     // só no editor de fases, jogando com mouse (no controle ele some)
@@ -1531,7 +1543,7 @@ function desenha_cursor_mouse()
     // mãozinha quando o mouse está em cima de algo clicável do editor
     var aponta = false;
     if (global.estado == "editor" && variable_instance_exists(id, "botao_sob_mouse"))
-        aponta = (botao_sob_mouse() >= 0 || aba_sob_mouse() >= 0 || slot_sob_mouse() >= 0 || face_sob_mouse() >= 0);
+        aponta = (botao_sob_mouse() >= 0 || aba_sob_mouse() >= 0 || slot_sob_mouse() >= 0);
     var forma, dx = 0;
     if (aponta)
     {
@@ -1574,7 +1586,7 @@ function desenha_cursor_mouse()
             ".....11"
         ];
     }
-    var c1 = cor_rgb(0x140e1a), c2 = cor_rgb(COR_SEL);
+    var c1 = cor_rgb(0x111111), c2 = cor_rgb(COR_SEL);
     var x0 = floor(mx) + dx * p, y0 = floor(my);
     for (var r = 0; r < array_length(forma); r++)
     {
@@ -1600,10 +1612,11 @@ function escala_px(_desejado)
 // painel dos menus (vitória, avisos, popups): escuro, borda fininha lilás e uma sombra
 function desenha_painel_menu(_x, _y, _w, _h, _a = 1)
 {
-    desenha_rect_alfa(_x + 3, _y + 4, _w, _h, 0x000000, 0.4 * _a);
-    desenha_rect_alfa(_x, _y, _w, _h, 0x0e0a13, 0.96 * _a);
-    desenha_rect_alfa(_x, _y, _w, 1, 0x5a4f6e, _a); desenha_rect_alfa(_x, _y + _h - 1, _w, 1, 0x5a4f6e, _a);
-    desenha_rect_alfa(_x, _y, 1, _h, 0x5a4f6e, _a); desenha_rect_alfa(_x + _w - 1, _y, 1, _h, 0x5a4f6e, _a);
+    // mesma placa de ferro dos cartões das fases (contorno preto, chanfro, rebites), em qualquer painel de menu
+    var al = draw_get_alpha();
+    draw_set_alpha(al * _a);
+    desenha_cartao_menu(_x, _y, _w, _h, false, false);
+    draw_set_alpha(al);
 }
 
 // círculo cheio em pixels (linha por linha), sem borda suavizada
@@ -1637,4 +1650,183 @@ function desenha_logo_jogo(_cx, _y, _alt, _a)
     var xs = round(ox + _cx * g - sw * k / 2), ys = round(oy + _y * g);
     gpu_set_texfilter(false);
     draw_sprite_ext(spr, 0, (xs - ox) / g, (ys - oy) / g, k / g, k / g, 0, c_white, _a);
+}
+
+// ===== esqueletos e tochas =====
+#macro SLIME_QUIQUE 330           // velocidade do quique em cima do slime (segurando o pulo: x1,25)
+#macro TOCHA_RAIO 72
+#macro FOGUEIRA_RAIO 96            // raio da luz de uma tocha de parede acesa
+#macro LANTERNA_RAIO 64         // raio da luz do esqueleto com lampião ou tocha
+
+// sprites dos esqueletos (G espada, L lampião, F tocha) e da tocha de parede.
+// spr_esq_andar: 16 quadros (0-3 sem item, 4-7 espada, 8-11 lampião, 12-15 tocha); parado: 8 quadros; morto: os ossos no chão
+function esq_sprites()
+{
+    if (variable_global_exists("spr_esq")) return global.spr_esq;
+    global.spr_esq = {
+        andar: spr_esq_andar,
+        parado: {G: spr_esq_parado_g, L: spr_esq_parado_l, F: spr_esq_parado_f},
+        morto: {G: spr_esq_morto_g, L: spr_esq_morto_l, F: spr_esq_morto_f},
+        tocha: spr_tocha            // quadros 0-3 acesa (fogo), 4 apagada
+    };
+    return global.spr_esq;
+}
+
+// a última alavanca da fase foi puxada: a luz apaga. As tochas (que são só enfeite) apagam uma a uma
+// e a fase escurece aos poucos; dali em diante só ilumina quem carrega fogo (lampião e tocha)
+function apaga_luz()
+{
+    if (global.fase_escura) return;
+    global.fase_escura = true;
+    global.escuro_k = 0;
+    for (var k = 0; k < array_length(global.tochas); k++)
+    {
+        var t = global.tochas[k];
+        if (!instance_exists(t) || !t.acesa) continue;
+        t.acesa = false;
+        efeito_fumaca(t.x + 8, t.y + 3);
+    }
+    toca_som("snd_solta", 0.8, 0.6);
+    atualiza_luzes();
+}
+
+// luzes da fase neste quadro: [x, y, raio] das tochas acesas, das fogueiras e dos esqueletos de tocha de pé
+function atualiza_luzes()
+{
+    global.luzes = [];
+    for (var k = 0; k < array_length(global.tochas); k++)
+    {
+        var t = global.tochas[k];
+        if (instance_exists(t) && t.acesa) array_push(global.luzes, [t.x + 8, t.y + 4, TOCHA_RAIO]);
+    }
+    for (var k = 0; k < array_length(global.fogueiras); k++)
+    {
+        var f = global.fogueiras[k];
+        if (instance_exists(f)) array_push(global.luzes, [f.x + 8, f.y + 8, FOGUEIRA_RAIO]);
+    }
+    for (var k = 0; k < array_length(global.inimigos); k++)
+    {
+        var e = global.inimigos[k];
+        if (instance_exists(e) && e.leva_luz && e.estado_esq == "vivo") array_push(global.luzes, [e.x + e.w / 2, e.y + e.h / 2 - 2, LANTERNA_RAIO]);
+    }
+}
+
+// a luz [x, y, raio] que alcança (_x,_y) com o centro mais perto (undefined se nenhuma alcança)
+function luz_mais_perto(_x, _y)
+{
+    var melhor = undefined, md = 99999;
+    for (var k = 0; k < array_length(global.luzes); k++)
+    {
+        var l = global.luzes[k];
+        var d = point_distance(_x, _y, l[0], l[1]);
+        if (d < l[2] && d < md) { md = d; melhor = l; }
+    }
+    return melhor;
+}
+
+// o ponto (_x,_y) está na luz? Fase sem tocha nenhuma é clara (como antes). _folga < 1 = só a parte forte da luz
+function iluminado(_x, _y, _folga = 0.85)
+{
+    if (!global.fase_escura) return true;
+    for (var k = 0; k < array_length(global.luzes); k++)
+    {
+        var l = global.luzes[k];
+        if (point_distance(_x, _y, l[0], l[1]) < l[2] * _folga) return true;
+    }
+    return false;
+}
+
+// esqueleto desmontando: ossos voando para os lados e poeira; um clarão frio rápido (aparece até no escuro)
+function efeito_desmonta(_x, _y)
+{
+    for (var i = 0; i < 12; i++)
+        part(_x + random_range(-5, 5), _y - random(14), random_range(-70, 70), -random_range(40, 140), 0.5 + random(0.35), 480, "q", choose(0xe0e5ec, 0xc8ccd2, 0x909398), 1, 0);
+    poeira(_x, _y, 0, 6);
+    array_push(global.clarao_osso, {x: _x, y: _y - 6, t: 0.45, t0: 0.45});
+    toca_som("snd_pouso", 0.7, 0.6);
+}
+
+// esqueleto voltando a vida: ossinhos pulando do monte e um anel claro
+function efeito_monta(_x, _y)
+{
+    for (var i = 0; i < 8; i++)
+        part(_x + random_range(-8, 8), _y - 1, random_range(-15, 15), -random_range(60, 110), 0.35 + random(0.2), 300, "q", choose(0xe0e5ec, 0xc8ccd2), 1, 0);
+    part(_x, _y - 8, 0, 0, 0.35, 0, "r", 0xcfe4ff, 12);
+    array_push(global.clarao_osso, {x: _x, y: _y - 8, t: 0.5, t0: 0.5});
+    toca_som("snd_chave", 0.5, 0.6);
+}
+
+// fumacinha subindo quando a tocha apaga
+function efeito_fumaca(_x, _y)
+{
+    for (var i = 0; i < 7; i++)
+        part(_x + random_range(-2, 2), _y, random_range(-8, 8), -random_range(15, 35), 0.6 + random(0.4), -10, "p", choose(0x8f99a8, 0x5e6470), 2, 0.05);
+}
+
+// o escuro da fase: um véu preto com buracos de luz em degraus (pixel art) nas tochas, nos esqueletos com luz
+// e um pouquinho em volta do rato; depois o brilho quente do fogo e os clarões dos esqueletos
+function desenha_escuro()
+{
+    if (!global.fase_escura) return;
+    var rw = room_width, rh = room_height;
+    if (!variable_global_exists("surf_escuro") || !surface_exists(global.surf_escuro)) global.surf_escuro = surface_create(rw, rh);
+    else if (surface_get_width(global.surf_escuro) != rw || surface_get_height(global.surf_escuro) != rh) surface_resize(global.surf_escuro, rw, rh);
+    var t = current_time / 1000;
+    surface_set_target(global.surf_escuro);
+    draw_clear_alpha(c_black, 0);
+    global.escuro_k = min(1, global.escuro_k + DT * 1.5);          // a luz apagando: escurece em ~0,7 s
+    draw_set_alpha(0.84 * global.escuro_k);
+    draw_set_colour(make_colour_rgb(5, 4, 10));
+    draw_rectangle(0, 0, rw, rh, false);
+    // furos de luz: spr_luz é um círculo em faixas (pixel art) com 1 px de pontilhado entre elas.
+    // bm_subtract tira o escuro na proporção do alfa do sprite
+    gpu_set_blendmode(bm_subtract);
+    for (var k = 0; k < array_length(global.luzes); k++)
+    {
+        var l = global.luzes[k];
+        var esc = l[2] / 64 * (1 + 0.025 * sin(t * 9 + k * 2.1) + 0.015 * sin(t * 23 + k));      // o fogo treme
+        draw_sprite_ext(spr_luz, 0, round(l[0]), round(l[1]), esc, esc, 0, c_white, 1);
+    }
+    // o rato enxerga um pouquinho em volta (não conta como luz para os esqueletos)
+    if (instance_exists(global.jogador))
+    {
+        var p = global.jogador;
+        draw_sprite_ext(spr_luz, 0, round(p.x + p.w / 2), round(p.y + p.h / 2), 22 / 64, 22 / 64, 0, c_white, 0.4);
+    }
+    gpu_set_blendmode(bm_normal);
+    draw_set_alpha(1); draw_set_colour(c_white);
+    surface_reset_target();
+    draw_surface(global.surf_escuro, 0, 0);
+    // luz quente do fogo por cima: tinge de laranja a área iluminada e um brilho pequeno na chama
+    gpu_set_blendmode(bm_add);
+    var cq = cor_rgb(0xff8a3a);
+    for (var k = 0; k < array_length(global.luzes); k++)
+    {
+        var l = global.luzes[k];
+        var esc2 = l[2] / 64;
+        draw_sprite_ext(spr_luz, 0, round(l[0]), round(l[1]), esc2, esc2, 0, cq, 0.07 + 0.015 * sin(t * 7 + k));
+        draw_sprite_ext(spr_brilho, 0, l[0], l[1], 0.4, 0.4, 0, cq, 0.30 + 0.08 * sin(t * 11 + k));
+    }
+    var cf = cor_rgb(0xbfd8ff);
+    for (var k = array_length(global.clarao_osso) - 1; k >= 0; k--)
+    {
+        var c = global.clarao_osso[k];
+        c.t -= delta_time / 1000000;
+        if (c.t <= 0) { array_delete(global.clarao_osso, k, 1); continue; }
+        draw_sprite_ext(spr_brilho, 0, c.x, c.y, 0.9, 0.9, 0, cf, 0.5 * c.t / c.t0);
+    }
+    gpu_set_blendmode(bm_normal);
+}
+
+
+// tecla de teclado em pixel art: contorno preto com cantos cortados, tampa clara e a "parede" escura embaixo (dá relevo)
+function desenha_tecla_teclado(_x, _cy, _w, _txt)
+{
+    var x0 = round(_x), y0 = round(_cy - 7), h = 14;
+    desenha_rect(x0 + 1, y0, _w - 2, h, 0x000000);
+    desenha_rect(x0, y0 + 1, _w, h - 2, 0x000000);
+    desenha_rect(x0 + 1, y0 + h - 5, _w - 2, 4, 0x5d6066);            // lateral de baixo
+    desenha_rect(x0 + 1, y0 + 1, _w - 2, h - 5, 0xc9cdd3);            // tampa
+    desenha_rect(x0 + 2, y0 + 1, _w - 4, 1, 0xf2f5fa);                // brilho em cima
+    desenha_texto(_txt, x0 + _w / 2, y0 + 5, 0x1b1c20, "center", 8);
 }

@@ -49,7 +49,7 @@ function spark(_x, _y, _n)
             vx: (random(1) - 0.5) * 90,
             vy: -random(1) * 80,
             l: 0.5,
-            c: (random(1) < 0.5) ? 0xffd84a : 0xffffff
+            c: (random(1) < 0.5) ? 0xd9dee4 : 0xffffff
         });
     }
 }
@@ -73,7 +73,7 @@ function brilho(_x, _y, _r, _a)
 
 function estrela(_x, _y, _r, _on)
 {
-    var c1 = _on ? 0xffd23f : 0x2a3040;
+    var c1 = _on ? 0xd4d9df : 0x2a3040;
     draw_set_colour(col(c1));
     for (var k = 0; k < 10; k++)
     {
@@ -87,9 +87,9 @@ function estrela(_x, _y, _r, _on)
 
 function icone_queijo(_x, _y, _on)
 {
-    draw_set_colour(col(_on ? 0xffd23f : 0x2a3040));
+    draw_set_colour(col(_on ? 0xd4d9df : 0x2a3040));
     draw_triangle(_x - 5, _y + 3, _x + 5, _y + 3, _x + 5, _y - 2, false);
     draw_triangle(_x - 5, _y + 3, _x + 5, _y - 2, _x - 5, _y - 4, false);
-    if (_on) rc(_x - 2, _y, 2, 2, 0xc8921a);
+    if (_on) rc(_x - 2, _y, 2, 2, 0x989ca0);
     else { draw_set_colour(col(0x556666)); draw_line(_x - 5, _y + 3, _x + 5, _y + 3); }
 }

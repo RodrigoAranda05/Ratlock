@@ -10,6 +10,24 @@ if (global.trans.fase == "espera") { global.trans.fase = "entra"; global.trans.t
 var _custom_info = undefined;
 if (room == rm_custom && global.custom_atual != undefined) _custom_info = constroi_fase_custom();
 
+// cela que tomba (UNCAGED): a fase é montada pelo obj_cela a partir do mapa de global.fases
+if (room == rm_cela)
+{
+    global.jogador = noone;
+    if (global.fase_atual < 0 || global.fase_atual >= array_length(global.fases)) global.fase_atual = 0;
+    global.info_fase = global.fases[global.fase_atual];
+    if (global.estado == "title" || global.estado == "worlds" || global.estado == "select") global.estado = "play";
+    if (global.fase_nova)
+    {
+        global.mortes_fase = 0; global.tempo_fase = 0; global.tochas_apagadas = 0; global.chaves_soltas = 0;
+        global.fase_nova = false;
+    }
+    global.tem_chave = false;
+    global.particulas = [];
+    instance_create_depth(0, 0, 0, obj_cela);
+    exit;
+}
+
 // sem rato (menu): nada para montar
 if (room == rm_menu || room == rm_criador || !instance_exists(obj_player))
 {
@@ -25,13 +43,10 @@ if (global.estado == "title" || global.estado == "worlds" || global.estado == "s
 
 if (global.fase_nova)
 {
-    global.mortes_fase = 0; global.tempo_fase = 0; global.cabos_roidos = 0; global.chaves_soltas = 0;
+    global.mortes_fase = 0; global.tempo_fase = 0; global.tochas_apagadas = 0; global.chaves_soltas = 0;
     global.fase_nova = false;
 }
 global.cor_ativa = -1; global.cor_pendente = -1; global.alarme = false; global.luz_ligada = true; global.tem_chave = false;
-global.particulas = []; global.relogio_laser = 0; global.energia = true;
+global.particulas = []; global.clarao_osso = [];
 
 monta_fase();
-
-// fase-cubo: começa na face onde está o rato e centraliza a câmera nela
-if (cubo_ativo()) { cubo_inicia(); ajusta_tela(); }

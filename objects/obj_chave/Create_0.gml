@@ -39,7 +39,7 @@ toca_espinho = function()
 }
 
 // volta ao lugar de origem
-volta = function(_destruida = false)
+volta = function(_destruida = false, _msg = "")
 {
     estado = "home";
     x = casa_x - 3;
@@ -49,7 +49,8 @@ volta = function(_destruida = false)
     tempo_livre = 0;
     faiscas(casa_x, casa_y, 14);
     toca_som("snd_solta");
-    mostra_aviso(_destruida ? "A chave foi destruída pelo espinho e voltou ao lugar de origem" : "A chave voltou ao lugar de origem", 2.5);
+    if (_msg == "") _msg = _destruida ? "A chave foi destruída pelo espinho e voltou ao lugar de origem" : "A chave voltou ao lugar de origem";
+    mostra_aviso(_msg, 2.5);
 }
 
 // vento da ventoinha no meio da chave ("" se não tem; sem energia a ventoinha para)
@@ -93,11 +94,35 @@ atualiza = function()
         {
             var cx = global.caixas[q];
             if (!instance_exists(cx) || !retangulos_batem(self, cx)) continue;
+            // slime de parede ou de teto: a chave é jogada para fora dele (não fica em cima, presa no ar)
+            if (variable_instance_exists(cx, "quica") && cx.lado != 0)
+            {
+                if (estado == "home") estado = "free";
+                if (cx.lado == 1) { y = cx.y + cx.h; velv = max(velv, 150); }
+                else
+                {
+                    var _lado = (cx.lado == 2) ? 1 : -1;            // 2: parede à esquerda, joga para a direita
+                    x = (_lado > 0) ? cx.x + cx.w : cx.x - w;
+                    velh = _lado * 90;
+                    velv = min(velv, -140);
+                }
+                cx.pisado(0.5);
+                continue;
+            }
             y = cx.y - h;
+            if (estado == "home") estado = "free";
+            // slime do chão: a chave quica (perde força a cada quique, como a caixa)
+            if (variable_instance_exists(cx, "quica") && cx.lado == 0 && velv > 60)
+            {
+                velv = -max(150, min(SLIME_QUIQUE * 0.85, velv * 0.8));
+                cx.pisado(0.5);
+                continue;
+            }
             if (velv > 0) velv = 0;
             velh = 0;
-            tempo_livre = 0;                    // em cima da caixa ela espera (não volta sozinha para dentro dela)
-            if (estado == "home") estado = "free";
+            // em cima de uma caixa ela espera (não volta sozinha para dentro dela); em cima dos ossos de um
+            // esqueleto ou de um slime o relógio de 12 s continua correndo
+            if (!variable_instance_exists(cx, "dono") && !variable_instance_exists(cx, "quica")) tempo_livre = 0;
         }
     }
     if (estado != "carried" && espera_pega <= 0 && p.escalando == 0 && point_distance(x + 3, y + 3, p.x + p.w / 2, p.y + p.h / 2) < 12)

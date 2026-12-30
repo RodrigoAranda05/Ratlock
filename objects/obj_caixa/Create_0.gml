@@ -42,6 +42,7 @@ bloqueada = function()
     if (tile_sobreposto(self, solido_rato) != undefined) return true;
     for (var k = 0; k < array_length(global.inimigos); k++)
     {
+        if (global.inimigos[k].estado_esq != "vivo") continue;      // caído: o corpo está nos ossos
         if (retangulos_batem(self, global.inimigos[k])) return true;
     }
     for (var k = 0; k < array_length(global.caixas); k++)
@@ -80,6 +81,18 @@ move = function(_dx, _dy)
     return false;
 }
 
+// um slime logo embaixo (encostado no fundo desta caixa)?
+slime_embaixo = function()
+{
+    for (var k = 0; k < array_length(global.caixas); k++)
+    {
+        var b = global.caixas[k];
+        if (b == id || !variable_instance_exists(b, "quica") || b.lado != 0) continue;
+        if (abs(b.y - (y + h)) <= 1 && x < b.x + b.w && x + w > b.x) return b;
+    }
+    return noone;
+}
+
 // a caixa cai com a gravidade (chamado pelo obj_game)
 atualiza = function()
 {
@@ -89,6 +102,14 @@ atualiza = function()
     if (move(0, velv * DT))
     {
         velv = 0;
+        // caiu em cima de um slime: quica (perde um pouco de força a cada quique)
+        var _sl = slime_embaixo();
+        if (_sl != noone && _vel_antes > 60)
+        {
+            velv = -max(160, min(SLIME_QUIQUE * 0.85, _vel_antes * 0.8));
+            _sl.pisado(0.7);
+            return;
+        }
         if (_vel_antes > 140) toca_som("snd_pouso", 0.45, 0.8);
         if (_vel_antes > 140) poeira(x + w / 2, y + h, 0, 4 + min(4, floor(_vel_antes / 100)));   // caiu no chão
     }

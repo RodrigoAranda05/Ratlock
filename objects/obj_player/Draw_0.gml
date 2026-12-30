@@ -21,11 +21,25 @@ if (morto)
 {
     // estilo celeste: flash branco curto no centro + estilhaços voando; o rato em si não aparece
     var cx_m = x + w / 2, cy_m = y + h / 2;
-    if (tempo_morte < 0.08)
+    if (!morte_explodiu)
     {
-        draw_set_alpha(1 - tempo_morte / 0.08);
+        // levou o golpe: o rato voando para trás, girando, piscando branco (flash de dano)
+        var _ang = (tempo_morte > 0.07) ? (tempo_morte - 0.07) * 240 * face : 0;
+        var _esq = 1 + 0.25 * max(0, 1 - tempo_morte / 0.12);
+        var _branco = (tempo_morte < 0.07) || (tempo_morte < 0.26 && floor((tempo_morte - 0.07) * 14) mod 3 == 0);      // branco no golpe e 2 piscadas curtas
+        if (_branco) gpu_set_fog(true, c_white, 0, 0);
+        // gira em volta do meio do corpo (a origem do sprite é o pé, 7 px abaixo do meio)
+        var _ox = cx_m - lengthdir_x(7, _ang + 90), _oy = cy_m - lengthdir_y(7, _ang + 90);
+        draw_sprite_ext(spr_rato_queda, 3, round(_ox), round(_oy), face * _esq, 2 - _esq, _ang, c_white, 1);
+        if (_branco) gpu_set_fog(false, c_white, 0, 0);
+        exit;
+    }
+    var _te = tempo_morte - morte_t_explosao;
+    if (_te < 0.08)
+    {
+        draw_set_alpha(1 - _te / 0.08);
         draw_set_colour(c_white);
-        var rr = 10 + tempo_morte * 220;
+        var rr = 10 + _te * 220;
         draw_circle(cx_m, cy_m, rr, false);
         draw_set_alpha(1);
         draw_set_colour(c_white);

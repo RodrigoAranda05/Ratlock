@@ -27,10 +27,10 @@
   "resourceType":"GMRoom",
   "resourceVersion":"2.0",
   "roomSettings":{
-    "Height":480,
+    "Height":192,
     "inheritRoomSettings":false,
     "persistent":false,
-    "Width":1184,
+    "Width":352,
   },
   "sequenceId":null,
   "views":[

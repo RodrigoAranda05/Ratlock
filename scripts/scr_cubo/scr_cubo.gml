@@ -825,11 +825,11 @@ function cubo_desenha_3d(_qt, _cx, _cy, _tam, _alfa, _textura, _asp = 1)
             for (var k2 = 0; k2 < 4; k2++)
             {
                 var a2 = cp[k2], b2 = cp[(k2 + 1) % 4];
-                draw_set_colour(cor_rgb(0xffd84a));
+                draw_set_colour(cor_rgb(0xd9dee4));
                 draw_set_alpha(_alfa * (0.18 + 0.2 * pulso));
                 draw_line_width(a2[0], a2[1], b2[0], b2[1], grossa * 4.5);
                 draw_set_alpha(_alfa);
-                draw_set_colour(cor_rgb(0xffe98a));
+                draw_set_colour(cor_rgb(0xebf0f7));
                 draw_line_width(a2[0], a2[1], b2[0], b2[1], grossa * 1.4);
             }
         }
@@ -981,7 +981,7 @@ function cubo_desenha_inspecao()
         var ax = cx + dx * (dist[b] + pulso * 3), ay = cy + dy * (dist[b] + pulso * 3);
         var qx = -dy, qy = dx;                                   // perpendicular
         draw_set_alpha(0.55 + 0.45 * pulso);
-        draw_set_colour(cor_rgb(0xffd84a));
+        draw_set_colour(cor_rgb(0xd9dee4));
         draw_triangle(ax + dx * 7, ay + dy * 7, ax + qx * 6, ay + qy * 6, ax - qx * 6, ay - qy * 6, false);
         draw_set_alpha(1);
         draw_set_colour(c_white);
@@ -994,8 +994,8 @@ function cubo_desenha_inspecao()
     var aqui = (c.insp_face == c.atual);
     var txt = tr(nome_f) + (aqui ? "  ·  " + tr("VOCÊ ESTÁ AQUI") : "");
     var lw = largura_texto(txt, 9) + 22;
-    desenha_painel(VW / 2 - lw / 2, 238, lw, 15, 0.85, aqui ? 0xb8952a : 0x4a5a78);
-    desenha_texto(txt, VW / 2, 246, aqui ? COR_SEL : 0xb9b2cc, "center", 9);
+    desenha_painel(VW / 2 - lw / 2, 238, lw, 15, 0.85, aqui ? 0x979a9f : 0x4a5a78);
+    desenha_texto(txt, VW / 2, 246, aqui ? COR_SEL : 0xb7b7b7, "center", 9);
     desenha_dicas(256, [["Setas", "virar"], ["R", "face atual"], ["Tab", "voltar"]]);
 }
 

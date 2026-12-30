@@ -158,7 +158,8 @@ function fase_concluida()
     global.tem_chave = false;
     var L = global.info_fase;
     var r3 = false;
-    if (L.objetivo3 == "cabo") r3 = (global.cabos_roidos == 0);
+    if (L.objetivo3 == "pulos") r3 = (global.pulos_fase <= L.meta);
+    else if (L.objetivo3 == "cabo") r3 = (global.tochas_apagadas == 0);      // meta "cabo" = sem apagar tochas (nome antigo)
     else if (L.objetivo3 == "chave") r3 = (global.chaves_soltas == 0);
     else r3 = (global.tempo_fase <= L.tempo_par * 0.65);
     global.estrelas_fase = [global.mortes_fase == 0, global.tempo_fase <= L.tempo_par, r3];

@@ -17,9 +17,6 @@ function tile_em(_i, _j)
 function pedra_visual(_i, _j)
 {
     if (_i < 0 || _i >= GW || _j < 0 || _j >= GH) return true;   // fora da sala conta como pedra (igual ao criador)
-    // fase-cubo: o vão entre as faces também conta como pedra, assim a moldura da face fica maciça
-    // e só a parte virada para dentro da fase ganha borda
-    if (cubo_ativo() && cubo_face_em(_i * TL + TL / 2, _j * TL + TL / 2) < 0) return true;
     var c = tile_em(_i, _j);
     return c == "S";
 }

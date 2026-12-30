@@ -1,10 +1,9 @@
 // ===== criador de fases =====
 // A fase criada é uma grade CRIADOR_COL x CRIADOR_LIN. Cada célula guarda -1 (vazia) ou um "código de peça":
 //     código = índice da peça * 8 + variante        (variante = cor, direção, número do duto...)
-// Uma fase pode ter até 6 faces de cubo (FRENTE, DIREITA, TRÁS, ESQUERDA, SUPERIOR, INFERIOR), como as fases do
-// jogo: fase.grades[0..5] guarda a grade de cada face (-1 = face que não existe) e fase.grade é a da FRENTE.
-// Para jogar, constroi_fase_custom() cria as instâncias na rm_custom (room de cubo, 74x30 tiles), cada face no seu
-// encaixe, mais um obj_cubo com as faces que existem.
+// A fase tem uma tela só (22x12). fase.grades[0] é a grade dela; as posições 1..5 ficam -1 (o formato do save e
+// dos códigos ainda tem lugar para 6 grades, da época do cubo: fases antigas com mais faces ficam só com a FRENTE).
+// Para jogar, constroi_fase_custom() cria as instâncias na rm_custom (352x192).
 // Para compartilhar, a grade vira um texto (codifica_fase) que o outro jogador cola no menu (decodifica_fase).
 //
 // REGRA: só dá para salvar ou compartilhar uma fase que o próprio criador já ZEROU no modo teste.
@@ -34,31 +33,42 @@ function carrega_pecas()
         nova_peca("poca", "Poça", obj_poca, 1, false, 1),
         nova_peca("ventilacao", "Grade de ventilação (removida)", obj_portao, 1, false, 1, true),
         nova_peca("duto", "Duto", obj_duto, 2, false, 1),       // só um par: nº 1 e nº 2
-        nova_peca("portao", "Bloco de cor", obj_portao, 4, false, 1),
+        nova_peca("portao", "Bloco de cor (removido)", obj_portao, 4, false, 1, true),
         nova_peca("piso", "Piso de cor (virou bloco de cor)", obj_portao, 4, false, 1, true),
-        nova_peca("botao", "Botão", obj_botao, 8, false, 1),
-        nova_peca("ventoinha", "Ventoinha", obj_ventoinha, 8, false, 1),
-        nova_peca("laser", "Laser", obj_laser, 4, false, 1),
+        nova_peca("botao", "Botão (removido)", obj_botao, 8, false, 1, true),
+        nova_peca("ventoinha", "Ventoinha (removida)", obj_portao, 8, false, 1, true),
+        nova_peca("laser", "Laser (removido)", obj_portao, 4, false, 1, true),
         nova_peca("caixa", "Caixa", obj_caixa, 1, false, 1),
-        nova_peca("cabo", "Cabo de energia", obj_cabo, 2, false, 1),
-        nova_peca("lampada", "Lâmpada", obj_lampada, 1, false, 1),
+        nova_peca("cabo", "Tocha", obj_tocha, 2, false, 1),           // era o cabo de energia
+        nova_peca("lampada", "Lâmpada (removida)", obj_portao, 1, false, 1, true),
         nova_peca("barril", "Barril", obj_barril, 1, false, 1),
-        nova_peca("camera", "Câmera", obj_camera, 1, false, 1),
+        nova_peca("camera", "Câmera (removida)", obj_portao, 1, false, 1, true),
         nova_peca("queijo", "Queijo (só um por fase)", obj_queijo, 1, true, 1),
-        nova_peca("guarda", "Guarda", obj_guarda, 1, false, 0.9),
-        nova_peca("guarda_lanterna", "Guarda com lanterna", obj_guarda_lanterna, 1, false, 0.9),
-        nova_peca("eletricista", "Eletricista", obj_eletricista, 1, false, 0.9),
+        nova_peca("guarda", "Esqueleto com espada", obj_guarda, 1, false, 0.9),
+        nova_peca("guarda_lanterna", "Esqueleto com lampião (removido)", obj_guarda_lanterna, 1, false, 0.9, true),
+        nova_peca("eletricista", "Esqueleto com tocha", obj_eletricista, 1, false, 0.9),
         nova_peca("cao", "Cão farejador (removido)", obj_portao, 1, false, 1, true),
         nova_peca("sentinela", "Sentinela (removido)", obj_portao, 1, false, 1, true),
         nova_peca("plataforma", "Plataforma (sobe por baixo)", obj_plataforma, 1, false, 1),
-        nova_peca("fio", "Fio de energia (automático)", obj_fio, 1, false, 1, true)
+        nova_peca("fio", "Fio de energia (removido)", obj_portao, 1, false, 1, true),
+        nova_peca("slime", "Slime (quica)", obj_slime, 4, false, 1),
+        nova_peca("braseiro", "Alavanca (removida)", obj_alavanca, 1, false, 1, true),      // a chave "braseiro" ficou pelo código de compartilhar
+        nova_peca("placa", "Placa de pressão (removida)", obj_placa, 4, false, 1, true),
+        nova_peca("serra", "Serra (removida)", obj_serra, 2, false, 1, true),
+        nova_peca("flecha", "Ejetor de flecha (removido)", obj_ejetor_flecha, 4, false, 1, true),
+        nova_peca("rolante", "Ejetor de pedra (removido)", obj_ejetor_pedra, 2, false, 1, true),
+        nova_peca("fogo", "Jato de fogo (removido)", obj_fogo, 4, false, 1, true),
+        nova_peca("fantasma", "Fantasma (ronda o escuro)", obj_fantasma, 1, false, 1),
+        nova_peca("fogueira", "Fogueira (luz que nunca apaga)", obj_fogueira, 1, false, 1),
+        nova_peca("bloco_luz", "Bloco de luz (só existe na luz)", obj_bloco_luz, 1, false, 1),
+        nova_peca("bloco_sombra", "Bloco de sombra (só existe no escuro)", obj_bloco_sombra, 1, false, 1)
     ];
-    // ordem da paleta (não muda o código de compartilhar): essenciais, terreno, objetos, energia, inimigos
+    // ordem da paleta (não muda o código de compartilhar): essenciais, terreno, objetos, luz, inimigos
     var ordem_p = ["rato", "chave", "porta", "queijo",
                    "pedra", "plataforma", "cano", "poca", "espinho",
-                   "caixa", "barril", "duto",
-                   "botao", "portao", "cabo", "lampada", "laser", "ventoinha", "camera",
-                   "guarda", "guarda_lanterna", "eletricista"];
+                   "caixa", "barril", "duto", "slime",
+                   "cabo", "fogueira", "bloco_luz", "bloco_sombra",
+                   "guarda", "eletricista", "fantasma"];
     global.pecas_vis = [];                      // índices das peças que aparecem na paleta, na ordem da paleta
     for (var q = 0; q < array_length(ordem_p); q++)
     {
@@ -395,7 +405,7 @@ function desenha_detalhe(_d, _q, _x, _y, _inf, _al = 1)
                 var tam = 1 + floor(pk * 3);
                 var px = _x + 8 + round(sin(pk * 6 + k) * 1.5 + pk * 3) - floor(tam / 2);
                 var py = _y + 9 - round(pk * 14) - tam;
-                desenha_rect_alfa(px, py, tam, tam, 0xd2d2dc, (1 - pk) * 0.5 * rajada * _al);
+                desenha_rect_alfa(px, py, tam, tam, 0xd3d3d3, (1 - pk) * 0.5 * rajada * _al);
             }
             return;
         case "olhos":
@@ -512,7 +522,13 @@ function props_peca(_i, _v)
     {
         case "duto": return {numero: _v + 1};
         case "espinho": return {direcao: _v};
-        case "cabo": return {desligado: _v};
+        case "cabo": return {apagada: _v};
+        case "slime": return {lado: _v};
+        case "placa": return {cor: _v, segundos: 5};
+        case "serra": return {eixo: _v};
+        case "flecha": return {direcao: _v, atraso: 0};
+        case "rolante": return {direcao: _v * 2, atraso: 0};
+        case "fogo": return {direcao: _v, atraso: 0};
         case "portao": return {cor: _v};
         case "botao": return {cor: _v % 4, comeca_ativo: (_v >= 4) ? 1 : 0};
         case "ventoinha":
@@ -528,7 +544,12 @@ function nome_variante(_i, _v)
     switch (global.pecas[_i].k)
     {
         case "espinho": return ["no chão (aponta p/ cima)", "no teto (aponta p/ baixo)", "na parede da direita (aponta p/ esquerda)", "na parede da esquerda (aponta p/ direita)"][_v];
-        case "cabo": return (_v == 1) ? "começa SEM energia (o rato não religa)" : "com energia";
+        case "cabo": return (_v == 1) ? "começa apagada" : "acesa";
+        case "slime": return ["no chão", "no teto", "na parede da esquerda", "na parede da direita"][_v];
+        case "placa": return tr(global.cores_nomes[_v]);
+        case "serra": return ["vai e volta na horizontal", "vai e volta na vertical"][_v];
+        case "flecha": case "fogo": return ["para a direita", "para baixo", "para a esquerda", "para cima"][_v];
+        case "rolante": return ["para a direita", "para a esquerda"][_v];
         case "duto": return trf("nº {0} (liga com o nº {1})", _v + 1, 2 - _v);
         case "portao": return tr(global.cores_nomes[_v]);
         case "botao": return tr(global.cores_nomes[_v % 4]) + ((_v >= 4) ? tr(", começa ativo") : "");
@@ -556,21 +577,20 @@ function sprite_peca(_i, _v)
         case "duto": return spr_duto;
         case "portao": return [spr_portao_0, spr_portao_1, spr_portao_2, spr_portao_3][_v];
         case "botao": return [spr_botao_0, spr_botao_1, spr_botao_2, spr_botao_3][_v % 4];
-        case "ventoinha":
-            var vt = variante_ventoinha(_v);
-            var vertical = (vt[0] == 1 || vt[0] == 3);
-            if (vt[1]) return vertical ? spr_vent_suga_v : spr_vent_suga_h;
-            return vertical ? spr_vent_sopra_v : spr_vent_sopra_h;
-        case "laser": return spr_laser;
         case "caixa": return spr_caixa;
-        case "cabo": return spr_ed_cabo;
-        case "lampada": return spr_ed_lampada;
+        case "slime": return spr_slime;
+        case "serra": return spr_serra;
+        case "fantasma": return spr_fantasma;
+        case "fogueira": return spr_fogueira;
+        case "bloco_luz": case "bloco_sombra": return spr_pixel;
+        case "placa": case "flecha": case "rolante": case "fogo": return spr_ejetor;
+        case "braseiro": return spr_alavanca;
+        case "cabo": return spr_tocha;
         case "barril": return spr_ed_barril;
-        case "camera": return spr_ed_camera;
         case "queijo": return spr_ed_queijo;
-        case "guarda": return spr_ed_guarda_g;
-        case "guarda_lanterna": return spr_ed_guarda_l;
-        case "eletricista": return spr_ed_guarda_f;
+        case "guarda": return spr_esq_parado_g;
+        case "guarda_lanterna": return spr_esq_parado_l;
+        case "eletricista": return spr_esq_parado_f;
     }
     return spr_pixel;
 }
@@ -579,12 +599,11 @@ function quadro_peca(_i, _v)
 {
     switch (global.pecas[_i].k)
     {
-        case "cabo": return 0;
+        case "cabo": return (_v == 1) ? 4 : 0;   // 0-3 acesa (fogo), 4 apagada
         case "ventoinha":
             var vtq = variante_ventoinha(_v);
             return ((vtq[0] == 2 || vtq[0] == 3) ? 4 : 0);        // parada no criador
         case "botao": return (_v >= 4) ? 1 : 0;
-        case "laser": return [0, 2, 1, 3][_v];
         case "pedra": return 4;
         case "plataforma": return 8;
     }
@@ -602,6 +621,45 @@ function desenha_peca(_i, _v, _x, _y, _esc, _alfa)
         desenha_rect_alfa(_x, _y + 3 * _esc, TL * _esc, max(1, _esc), 0xbfe4ff, 0.9 * _alfa);
         return;
     }
+    var kp = global.pecas[_i].k;
+    // esqueletos: a origem do sprite é o pé (centro embaixo); a tocha tem origem 2 px abaixo do topo
+    if (kp == "guarda" || kp == "guarda_lanterna" || kp == "eletricista")
+    {
+        draw_sprite_ext(sprite_peca(_i, _v), 0, _x + 8 * _esc, _y + TL * _esc, _esc, _esc, 0, c_white, _alfa);
+        return;
+    }
+    if (kp == "bloco_luz" || kp == "bloco_sombra")
+    {
+        var _cb = (kp == "bloco_luz") ? [0xc8a04a, 0xffeb57] : [0x363636, 0x8a6ad0];
+        draw_sprite_ext(spr_pixel, 0, _x, _y, TL * _esc, TL * _esc, 0, cor_rgb(_cb[0]), _alfa);
+        draw_sprite_ext(spr_pixel, 0, _x + 5 * _esc, _y + 5 * _esc, 6 * _esc, 6 * _esc, 0, cor_rgb(_cb[1]), _alfa);
+        return;
+    }
+    if (kp == "fantasma") { draw_sprite_ext(spr_fantasma, 0, _x + 8 * _esc, _y + 8 * _esc, _esc, _esc, 0, c_white, _alfa * 0.8); return; }
+    if (kp == "serra") { draw_sprite_ext(spr_serra, 0, _x + 8 * _esc, _y + 8 * _esc, _esc, _esc, 0, c_white, _alfa); return; }
+    if (kp == "flecha" || kp == "rolante" || kp == "fogo")
+    {
+        var _q = (kp == "flecha") ? 0 : ((kp == "rolante") ? 1 : 2);
+        var _d = (kp == "rolante") ? _v * 2 : _v;
+        draw_sprite_ext(spr_ejetor, _q, _x + 8 * _esc, _y + 8 * _esc, _esc, _esc, dir_angulo(_d), c_white, _alfa);
+        return;
+    }
+    if (kp == "placa")
+    {
+        var _c = cor_rgb([0xe5484d, 0x3b82f6, 0x22c55e, 0xeab308][_v]);
+        draw_sprite_ext(spr_pixel, 0, _x + 1 * _esc, _y + 14 * _esc, 14 * _esc, 2 * _esc, 0, cor_rgb(0x424c6e), _alfa);
+        draw_sprite_ext(spr_pixel, 0, _x + 2 * _esc, _y + 12 * _esc, 12 * _esc, 2 * _esc, 0, _c, _alfa);
+        draw_sprite_ext(spr_pixel, 0, _x + 2 * _esc, _y + 8 * _esc, 12 * _esc, 1 * _esc, 0, _c, _alfa * 0.6);
+        return;
+    }
+    if (kp == "slime")
+    {
+        // a base do slime encosta no bloco do lado escolhido (0 chão, 1 teto, 2 parede esq., 3 parede dir.)
+        var _sx = [8, 8, 0, TL][_v], _sy = [TL, 0, 8, 8][_v], _ang = [0, 180, -90, 90][_v];
+        draw_sprite_ext(spr_slime, 0, _x + _sx * _esc, _y + _sy * _esc, _esc, _esc, _ang, c_white, _alfa);
+        return;
+    }
+    if (kp == "cabo") { draw_sprite_ext(spr_tocha, (_v == 1) ? 4 : 0, _x, _y + 2 * _esc, _esc, _esc, 0, c_white, _alfa); return; }
     draw_sprite_ext(sprite_peca(_i, _v), quadro_peca(_i, _v), _x, _y, _esc, _esc, 0, c_white, _alfa);
 }
 
@@ -668,13 +726,11 @@ function copia_grade(_g)
     return c;
 }
 
-// ----- faces do cubo -----
-#macro FACES_LETRAS "FDTESI"
-
-// as 6 grades da fase (fases antigas só têm a grade da FRENTE)
+// ----- grades da fase (uma tela só) -----
+// as 6 posições do formato antigo; só a primeira (a tela da fase) existe
 function grades_da_fase(_f)
 {
-    if (variable_struct_exists(_f, "grades") && is_array(_f.grades)) return _f.grades;
+    if (variable_struct_exists(_f, "grades") && is_array(_f.grades)) return [_f.grades[0], -1, -1, -1, -1, -1];
     return [_f.grade, -1, -1, -1, -1, -1];
 }
 
@@ -685,17 +741,10 @@ function copia_grades(_gs)
     return c;
 }
 
-function letras_faces(_gs)
-{
-    var s = "";
-    for (var k = 0; k < 6; k++) if (is_array(_gs[k])) s += string_char_at(FACES_LETRAS, k + 1);
-    return s;
-}
-
-// aceita uma grade só (fase de uma face) ou as 6 grades
+// aceita uma grade só ou as 6 posições do formato antigo (só a primeira conta)
 function como_grades(_g)
 {
-    if (array_length(_g) == 6) return _g;
+    if (array_length(_g) == 6) return [_g[0], -1, -1, -1, -1, -1];
     return [_g, -1, -1, -1, -1, -1];
 }
 
@@ -731,27 +780,6 @@ function tem_decos(_ds)
         for (var j = 0; j < CRIADOR_LIN; j++) for (var i = 0; i < CRIADOR_COL; i++) if (_ds[k][j][i] >= 0) return true;
     }
     return false;
-}
-
-// vizinho da face _f pela borda _b (0 direita, 1 cima, 2 esquerda, 3 baixo): [face, borda por onde entra]
-// (mesma geometria do scr_cubo, sem precisar de uma fase-cubo aberta)
-function criador_vizinho(_f, _b)
-{
-    var fs = cubo_faces_base();
-    var A = fs[_f];
-    var be = cubo_dir_borda(_b);
-    var d = v3_soma(v3_esc(A.r, be[0]), v3_esc(A.u, be[1]));
-    for (var g = 0; g < 6; g++)
-    {
-        if (v3_igual(fs[g].n, d))
-        {
-            var mx = -v3_dot(A.n, fs[g].r), my = v3_dot(A.n, fs[g].u);
-            var be2 = cubo_borda_entrada(mx, my);
-            if (be2 != (_b + 2) % 4) return [-1, -1];       // face "de lado": essa borda é parede (veja cubo_prepara)
-            return [g, be2];
-        }
-    }
-    return [-1, -1];
 }
 
 function conta_pecas(_g)
@@ -1061,6 +1089,8 @@ function decodifica_r4(_t)
         }
         else ds[k] = grade_vazia();
     }
+    // fases antigas de cubo: fica só a FRENTE (a tela da fase)
+    for (var k = 1; k < 6; k++) { gs[k] = -1; ds[k] = -1; }
     if (problemas_fase(gs) != "") return undefined;
     return {nome: nome, grade: gs[0], grades: gs, decos: ds, validada: true, slot: -1};
 }
@@ -1195,21 +1225,18 @@ function grava_custom()
 #region jogar a fase criada
 
 // cria as instâncias da fase em rm_custom (chamado no Room Start, antes de monta_fase).
-// A rm_custom é uma room de cubo (74x30 tiles): cada face vai para o seu encaixe e um obj_cubo diz quais existem.
+// A rm_custom tem o tamanho de uma tela (352x192): a grade vai direto para ela.
 function constroi_fase_custom()
 {
     var f = global.custom_atual;
     var gs = grades_da_fase(f);
     var ds = decos_da_fase(f);
-    instance_create_layer(0, 0, "Instances", obj_cubo, {faces: letras_faces(gs)});
-    var base = cubo_faces_base();
     var queijos = 0;
-    for (var k = 0; k < 6; k++)
+    for (var k = 0; k < 1; k++)
     {
         var g = gs[k];
         if (!is_array(g)) continue;
-        var ox = (CUBO_VAO + base[k].encaixe[0] * (CUBO_W + CUBO_VAO)) * TL;
-        var oy = (CUBO_VAO + base[k].encaixe[1] * (CUBO_H + CUBO_VAO)) * TL;
+        var ox = 0, oy = 0;
         for (var j = 0; j < CRIADOR_LIN; j++)
         {
             for (var i = 0; i < CRIADOR_COL; i++)

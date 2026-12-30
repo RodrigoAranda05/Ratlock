@@ -1,7 +1,7 @@
 // ===== obj_game: controlador do jogo =====
 // Persistente: nasce na rm_menu e vive por todas as rooms. Ele só cuida do que não pertence a nenhum
 // objeto: montar a fase quando a room abre e ditar a ordem em que o mundo anda a cada quadro.
-// A lógica de cada coisa fica no objeto dela (obj_ventoinha, obj_laser, obj_caixa, obj_chave...).
+// A lógica de cada coisa fica no objeto dela (obj_tocha, obj_caixa, obj_chave...).
 //   scr_macros   -> TL, GW, GH, DT...          scr_globais -> variáveis globais (inicia_globais)
 //   scr_fases    -> dados das fases            scr_colisao -> grade e colisão   scr_save -> progresso
 //
@@ -44,8 +44,15 @@ ajusta_tela = function()
     view_visible[0] = true;
     camera_set_view_pos(view_camera[0], 0, 0);
     camera_set_view_size(view_camera[0], room_width, room_height);
-    // fase-cubo: a câmera mostra só a face atual (scr_cubo)
-    if (cubo_ativo()) cubo_camera(ww, wh);
+    if (room == rm_cela)
+    {
+        // fases da cela: ampliação INTEIRA (cada pixel vira um quadrado igual, sem olho maior que o outro);
+        // a câmera mostra um pouco mais ou menos que a room, sempre centrada nela
+        var kz = max(1, round(wh / room_height));
+        var vw = ww / kz, vh = wh / kz;
+        camera_set_view_size(view_camera[0], vw, vh);
+        camera_set_view_pos(view_camera[0], floor((room_width - vw) / 2), floor((room_height - vh) / 2));
+    }
     // a fase enche a janela inteira, sem faixas. Nas janelas da lista (múltiplos de 352x192) a
     // ampliação é inteira e os pixels saem perfeitos; em tela cheia ela estica só um pouquinho.
     var pw = ww, ph = wh;
@@ -109,7 +116,7 @@ junta_tiles_pedra = function()
 }
 
 // Pedras-objeto (obj_pedra) viram tiles: o bloco de cada uma é escolhido UMA vez aqui e vai para um tilemap.
-// Antes cada pedra se desenhava sozinha a cada quadro olhando os 8 vizinhos (milhares de pedras por fase-cubo),
+// Antes cada pedra se desenhava sozinha a cada quadro olhando os 8 vizinhos (centenas de pedras por fase),
 // e isso derrubava o FPS. Desenhar um tilemap é quase de graça.
 pedras_em_tiles = function()
 {
@@ -160,8 +167,8 @@ monta_fase = function()
 
     // listas que os outros objetos consultam
     global.caixas = [];    with (obj_caixa) array_push(global.caixas, id);
-    global.cabos = [];     with (obj_cabo) array_push(global.cabos, id);
-    global.lampadas = [];  with (obj_lampada) array_push(global.lampadas, id);
+    global.tochas = [];    with (obj_tocha) array_push(global.tochas, id);
+    global.alavancas = []; with (obj_alavanca) array_push(global.alavancas, id);
     global.barris = [];    with (obj_barril) array_push(global.barris, id);
     global.dutos = [];     with (obj_duto) array_push(global.dutos, id);
     global.inimigos = [];  with (obj_inimigo) array_push(global.inimigos, id);
@@ -210,22 +217,14 @@ monta_fase = function()
     }
     with (obj_cano) liga();                 // emenda os canos vizinhos
     with (obj_plataforma) liga();           // ponta, meio ou solta
-    // fios automáticos: de cada caixa de energia um fio sobe até o teto e outro desce até o chão (só desenho)
-    with (obj_cabo)
-    {
-        for (var j = linha - 1; j >= 0 && tile_em(coluna, j) == "."; j--) instance_create_layer(coluna * TL, j * TL, "Instances", obj_fio);
-        for (var j = linha + 1; j < GH && tile_em(coluna, j) == "."; j++) instance_create_layer(coluna * TL, j * TL, "Instances", obj_fio);
-    }
-    with (obj_ventoinha) prepara();         // marca a zona de vento
     vento_prepara_lista();                  // os fios de vento que aparecem (desenha_vento)
     agua_prepara();                         // lagos: superfícies com ondas (scr_agua)
-    // fase que começa sem energia: todos os cabos estão desligados
-    if (array_length(global.cabos) > 0)
-    {
-        var _todos_off = true;
-        for (var q = 0; q < array_length(global.cabos); q++) if (!global.cabos[q].roido) _todos_off = false;
-        if (_todos_off) global.luz_ligada = false;
-    }
+    // a luz só apaga com a alavanca (apaga_luz); daí só ilumina em volta dos esqueletos com fogo
+    // fase com tocha ou fogueira é escura: só tem luz em volta delas e dos esqueletos de tocha
+    global.fogueiras = []; with (obj_fogueira) array_push(global.fogueiras, id);
+    global.fase_escura = (array_length(global.tochas) > 0 || array_length(global.fogueiras) > 0);
+    global.escuro_k = 1;
+    atualiza_luzes();
     // botão marcado como "comeca_ativo": só o primeiro (na ordem de criação) vale
     with (obj_botao)
     {
@@ -244,18 +243,17 @@ monta_fase = function()
 
 // ordem do quadro: dutos -> inimigos -> mundo -> contadores -> espinhos -> chave -> porta
 // ---------- não desenhar o que está fora da tela ----------
-// O GameMaker roda o Draw de toda instância visível, mesmo fora da câmera. Nas fases-cubo a room tem as 6 faces
-// e só uma aparece: os objetos que só enfeitam ou ficam parados são escondidos quando estão longe da câmera.
-// Só recalcula quando a câmera muda (troca de face, room nova).
+// O GameMaker roda o Draw de toda instância visível, mesmo fora da câmera: os objetos que só enfeitam
+// ou ficam parados são escondidos quando estão longe da câmera. Só recalcula quando a câmera muda (room nova).
 corte_cam = [-1, -1, -1, -1];
-corte_objs = [obj_detalhe, obj_tijolo, obj_espinho, obj_fio, obj_cabo, obj_portao, obj_plataforma, obj_duto, obj_queijo, obj_lampada];   // (a água tem o seu próprio corte)
+corte_objs = [obj_detalhe, obj_tijolo, obj_espinho, obj_tocha, obj_fogueira, obj_portao, obj_plataforma, obj_duto, obj_queijo];   // (a água tem o seu próprio corte)
 atualiza_corte = function()
 {
     var cam = view_camera[0];
     var cx = camera_get_view_x(cam), cy = camera_get_view_y(cam), cw = camera_get_view_width(cam), ch = camera_get_view_height(cam);
     if (cx == corte_cam[0] && cy == corte_cam[1] && cw == corte_cam[2] && ch == corte_cam[3]) return;
     corte_cam = [cx, cy, cw, ch];
-    var m = 64;                                  // folga: peças maiores que um tile e o começo do giro do cubo
+    var m = 64;                                  // folga: peças maiores que um tile
     var x0 = cx - m, y0 = cy - m, x1 = cx + cw + m, y1 = cy + ch + m;
     for (var k = 0; k < array_length(corte_objs); k++)
     {
@@ -269,8 +267,8 @@ passo_fase = function()
     if (p.morto) return;
     // pausa de impacto (hitstop): o mundo para por um instante
     if (global.congela > 0) { global.congela -= DT; return; }
-    if (cubo_ativo()) cubo_passo();         // fase-cubo: o rato (e a chave) passam de uma face para outra
     p.verifica_dutos();
+    atualiza_luzes();                       // quem está na luz neste quadro (tochas e esqueletos com fogo)
     with (obj_inimigo) atualiza();
     passo_mundo();
     global.tempo_fase += DT;
@@ -280,24 +278,17 @@ passo_fase = function()
     with (obj_porta) atualiza();
 }
 
-// lasers, queijos, botões, cor ativa, caixas, câmeras e poças
+// queijos, botões, cor ativa e caixas
 passo_mundo = function()
 {
-    global.relogio_laser += DT;
-    with (obj_laser) atualiza();
     with (obj_queijo) atualiza();
     with (obj_botao) atualiza();
+    with (obj_alavanca) atualiza();
+    with (obj_placa) atualiza();
+    with (obj_serra) atualiza();
+    with (obj_fantasma) atualiza();
     troca_cor_pendente();
     with (obj_caixa) atualiza();
-    with (obj_camera) atualiza();
-
-    // poças ficam eletrificadas enquanto houver cabo ligado
-    global.energia = false;
-    for (var q = 0; q < array_length(global.cabos); q++)
-    {
-        if (!global.cabos[q].roido) global.energia = true;
-    }
-    with (obj_poca) atualiza();
 }
 
 // um botão foi apertado: troca a cor ativa, mas só se ninguém estiver dentro do que vai fechar.

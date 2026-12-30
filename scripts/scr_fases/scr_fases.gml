@@ -8,57 +8,49 @@
 
 function carrega_fases()
 {
+    // UNCAGED: cada fase é uma cela 13x13 que tomba 90° quando o rato pousa de um pulo (obj_cela).
+    // mapa: # parede, P rato, K chave, 0-3 porta (lado da base: 0 baixo, 1 direita, 2 cima, 3 esquerda),
+    // ^ v < > espinhos (pontas para esse lado), R engrenagem que inverte o giro, G esqueleto (anda e cai),
+    // M morcego horizontal, W morcego vertical, Q queijo, 4-7 tapete e a-d mola (base: baixo, dir., cima, esq.)
+    // meta: pulos para a estrela de "poucos pulos"
     global.fases = [
-        {nome: "A Cela", tempo_par: 25, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Garras", tempo_par: 35, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Dutos", tempo_par: 15, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Chave na Boca", tempo_par: 20, objetivo3: "rapido", tem_queijo: 1},
-        {nome: "Cores", tempo_par: 20, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Vai e Volta", tempo_par: 25, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Caixas", tempo_par: 30, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Cabos", tempo_par: 30, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Poças", tempo_par: 30, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Caixa e Botão", tempo_par: 25, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Patrulha", tempo_par: 25, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Corredor", tempo_par: 25, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Câmera", tempo_par: 30, objetivo3: "cabo", tem_queijo: 1},
-        {nome: "Lanterna", tempo_par: 30, objetivo3: "cabo", tem_queijo: 1},
-        {nome: "Ronda", tempo_par: 25, objetivo3: "cabo", tem_queijo: 1},
-        {nome: "Escudo", tempo_par: 25, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Olhos Abertos", tempo_par: 25, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Vento", tempo_par: 25, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Ventania", tempo_par: 20, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Sucção", tempo_par: 20, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Quartel", tempo_par: 30, objetivo3: "cabo", tem_queijo: 1},
-        {nome: "A Fuga", tempo_par: 30, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Raios", tempo_par: 30, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Pontes", tempo_par: 30, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Torre", tempo_par: 25, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Apagão", tempo_par: 35, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Cofre Duplo", tempo_par: 30, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Eletricista", tempo_par: 35, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Câmara Final", tempo_par: 30, objetivo3: "chave", tem_queijo: 1},
-        {nome: "Subsolo", tempo_par: 30, objetivo3: "chave", tem_queijo: 1}
+        {nome: "Primeiro Tombo", meta: 2, tempo_par: 30, objetivo3: "pulos", tem_queijo: 0, dica: "",
+         mapa: ["#############", "#.2....######", "#......######", "#......######", "#......######", "#...........#", "#...........#", "#...........#", "#...........#", "##..........#", "##.......K..#", "##P.........#", "#############"]},
+        {nome: "Pilares", meta: 4, tempo_par: 40, objetivo3: "pulos", tem_queijo: 0, dica: "",
+         mapa: ["#############", "#..###....#.#", "#.........#.#", "#......K....#", "#......#....#", "#....#.#....#", "#....#.#....#", "#...1#.#....#", "#....#......#", "#...........#", "#.#.........#", "#.#....###P.#", "#############"]},
+        {nome: "Espinhos", meta: 3, tempo_par: 35, objetivo3: "pulos", tem_queijo: 0, dica: "",
+         mapa: ["#############", "##....K.....#", "##..........#", "#......###..#", "#.........#.#", "#.#.......#.#", "#.#.......#.#", "#.#.......#.#", "#.#>.P......#", "#..###......#", "#..........##", "#...^^^^.0.##", "#############"]},
+        {nome: "Fosso", meta: 5, tempo_par: 45, objetivo3: "pulos", tem_queijo: 0, dica: "",
+         mapa: ["#############", "#.v#v....2..#", "#..#........#", "#...........#", "#....#......#", "#....#......#", "#K...#.#....#", "#......#....#", "#......#....#", "#...........#", "#####>...#..#", "#^^^^^.P.#..#", "#############"]},
+        {nome: "Corredor de Pontas", meta: 6, tempo_par: 50, objetivo3: "pulos", tem_queijo: 0, dica: "",
+         mapa: ["#############", "#..2...vv#vv#", "#......#....#", "#......#....#", "#..........<#", "####.......<#", "##.........##", "#........####", "#..........<#", "#....#.....<#", "#>.K.#......#", "#>.#..^^.P..#", "#############"]},
+        {nome: "Guarda", meta: 2, tempo_par: 30, objetivo3: "pulos", tem_queijo: 0, dica: "O esqueleto anda de um lado para o outro e também cai quando a cela tomba.",
+         mapa: ["#############", "#.2.........#", "#...........#", "#...........#", "#.....#.....#", "#.....#.....#", "#...........#", "#...........#", "#........##.#", "#...........#", "#.........K.#", "#.P.....G...#", "#############"]},
+        {nome: "Engrenagem", meta: 4, tempo_par: 40, objetivo3: "pulos", tem_queijo: 0, dica: "",
+         mapa: ["#############", "#......#.#.K#", "#......v.#>.#", "#.....#..v..#", "#.....#....R#", "#>....#.....#", "#>....#.....#", "#.....#.....#", "#.....#.....#", "#.....#.....#", "#..#........#", "#..#.#..0.P.#", "#############"]},
+        {nome: "Morcego", meta: 2, tempo_par: 30, objetivo3: "pulos", tem_queijo: 0, dica: "O morcego voa em linha reta e não cai. A rota dele gira com a cela.",
+         mapa: ["#############", "#.2.........#", "#...........#", "#.....M.....#", "#...........#", "#...##......#", "#........W..#", "#...........#", "#.......##..#", "#...........#", "#..........K#", "#.P.........#", "#############"]},
+        {nome: "Labirinto", meta: 6, tempo_par: 50, objetivo3: "pulos", tem_queijo: 0, dica: "",
+         mapa: ["#############", "#>v#vvv.....#", "#>.##.......#", "#>..#^......#", "#.#.##>.....#", "#.#..#>..K#.#", "#.#.......#.#", "#.#....#..#.#", "#.....<##.#.#", "#3......#...#", "#.......##..#", "#......P.#.^#", "#############"]},
+        {nome: "Queijo", meta: 2, tempo_par: 30, objetivo3: "pulos", tem_queijo: 1, dica: "O queijo é opcional: dá para sair sem ele, mas pegar é mais difícil.",
+         mapa: ["#############", "#...#.......#", "#...#....Q..#", "#...#.......#", "#...#K......#", "###........##", "##.........##", "##........###", "#.......#...#", "#.......#...#", "#.......#...#", "#.^^P.0.#>..#", "#############"]},
+        {nome: "Contramão", meta: 5, tempo_par: 45, objetivo3: "pulos", tem_queijo: 0, dica: "",
+         mapa: ["#############", "##...2.R..#.#", "##.......<#.#", "##.#.....<#<#", "#..##......<#", "#..#........#", "#..#.....#..#", "#>.......#..#", "#>K....<##.P#", "#.#.....<#.##", "#.#........##", "#^#^^^^....##", "#############"]},
+        {nome: "Tapete", meta: 2, tempo_par: 30, objetivo3: "pulos", tem_queijo: 0, dica: "Pousar no tapete abafa a bola de ferro: a cela não tomba.",
+         mapa: ["#############", "#vvvvvvvvvv<#", "#..........<#", "#..........<#", "#..........<#", "#..........<#", "#..........<#", "#..........<#", "#..........<#", "#3....K.4..<#", "#...4...#..<#", "#P..#444#44.#", "#############"]},
+        {nome: "Escadaria", meta: 7, tempo_par: 55, objetivo3: "pulos", tem_queijo: 0, dica: "",
+         mapa: ["#############", "#..........<#", "#..........<#", "#....^^<###.#", "#..^.########", "#<##........#", "#...........#", "#.....P.<##.#", "########>...#", "#K###.......#", "#...........#", "#...^^^^^.0.#", "#############"]},
+        {nome: "Mola", meta: 3, tempo_par: 35, objetivo3: "pulos", tem_queijo: 0, dica: "A mola quica bem alto. A cela só tomba quando você pousar fora dela.",
+         mapa: ["#############", "#vvvvvvvvvv.#", "#..........<#", "#..........<#", "#..........<#", "#..........<#", "#.....K....<#", "#..........<#", "#.....#....<#", "#.....#.....#", "#.....#.....#", "#.P.a.#...0.#", "#############"]},
+        {nome: "Cela Final", meta: 8, tempo_par: 60, objetivo3: "pulos", tem_queijo: 0, dica: "",
+         mapa: ["#############", "#..<#...vv..#", "#..<#.......#", "#.K<#>......#", "##.<#<#....<#", "#....<#.#####", "#.........v<#", "#####.#.....#", "#.2.v.#.#..##", "#.......#>.<#", "#.......#>R<#", "#.......#.P.#", "#############"]}
     ];
 
     global.fase_final = array_length(global.fases) - 1;      // a última fase fecha o jogo (mostra a tela final)
 
-    // procura as rooms rm_fase_01, rm_fase_02... até a primeira que não existir
+    // todas as fases abrem na mesma room (rm_cela); o obj_cela monta a cela a partir do mapa
     global.salas = [];
-    var _n = 1;
-    while (true)
-    {
-        var _sala = asset_get_index("rm_fase_" + ((_n < 10) ? "0" : "") + string(_n));
-        if (_sala == -1 || !room_exists(_sala)) break;
-        array_push(global.salas, _sala);
-        _n++;
-    }
-
-    // rooms extras (rm_fase_30...) ganham dados padrão
-    while (array_length(global.fases) < array_length(global.salas))
-    {
-        array_push(global.fases, fase_padrao(global.salas[array_length(global.fases)]));
-    }
+    for (var _n = 0; _n < array_length(global.fases); _n++) array_push(global.salas, rm_cela);
     global.info_fase = global.fases[0];
 }
 

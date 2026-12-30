@@ -5,7 +5,7 @@
 // Botões do controle (o GameMaker chama pela posição, igual nos dois):
 //   gp_face1 = A / ✕ (pular, confirmar)        gp_face2 = B / ○ (roer cabo, voltar)
 //   gp_face3 = X / □ (agarrar o cano)          gp_face4 = Y / △ (soltar a chave, repetir)
-//   gp_start = Menu / Options (pausa)          gp_select = View / Share-Create (ver o cubo inteiro)
+//   gp_start = Menu / Options (pausa)          gp_select = View / Share-Create
 
 #macro PAD_ZONA 0.35        // zona morta do analógico para andar
 #macro PAD_ZONA_MENU 0.6    // no menu, o analógico precisa ir mais longe para mudar de opção
@@ -104,22 +104,23 @@ function desenha_botao_pad(_x, _y, _b, _alfa = 1)
     var r = 6;
     if (_b == "a" || _b == "b" || _b == "x" || _b == "y")
     {
-        var cx = _x + r, cy = _y;
-        draw_set_alpha(_alfa);
-        draw_set_colour(cor_rgb(0x10141e));
-        draw_circle(cx, cy, r, false);
-        var cores_x = {a: 0x4ade80, b: 0xff5a5a, x: 0x58a6ff, y: 0xffd84a};
+        var cx = _x + r, cy = _y - 1;
+        var cores_x = {a: 0x4ade80, b: 0xff5a5a, x: 0x58a6ff, y: 0xffd23f};
         var cores_p = {a: 0x7ab0ff, b: 0xff6b6b, x: 0xff8fd0, y: 0x5ee0b0};
         var cor = ps ? cores_p[$ _b] : cores_x[$ _b];
-        draw_set_colour(cor_rgb(cor));
-        draw_circle(cx, cy, r, true);
+        // botão redondo com relevo: contorno preto, "parede" escura embaixo, tampa colorida com brilho
+        draw_set_alpha(_alfa);
+        draw_set_circle_precision(24);
+        draw_set_colour(c_black); draw_circle(cx, cy + 1, r + 1, false); draw_circle(cx, cy, r + 1, false);
+        draw_set_colour(merge_colour(cor_rgb(cor), c_black, 0.55)); draw_circle(cx, cy + 1, r, false);
+        draw_set_colour(cor_rgb(cor)); draw_circle(cx, cy - 0.5, r - 0.5, false);
+        draw_set_colour(merge_colour(cor_rgb(cor), c_white, 0.5)); draw_circle(cx - 2, cy - 3, 1.2, false);
         draw_set_alpha(1);
-        if (!ps) desenha_texto(string_upper(_b), cx, cy + 0.5, cor, "center", 8);
+        if (!ps) desenha_texto(string_upper(_b), cx, cy, 0x10141e, "center", 8);
         else
         {
-            // ✕ ○ □ △ desenhados com linhas
             draw_set_alpha(_alfa);
-            draw_set_colour(cor_rgb(cor));
+            draw_set_colour(cor_rgb(0x10141e));
             if (_b == "a") { draw_line_width(cx - 2.5, cy - 2.5, cx + 2.5, cy + 2.5, 1.3); draw_line_width(cx - 2.5, cy + 2.5, cx + 2.5, cy - 2.5, 1.3); }
             else if (_b == "b") draw_circle(cx, cy, 2.8, true);
             else if (_b == "x") draw_rectangle(cx - 2.5, cy - 2.5, cx + 2.5, cy + 2.5, true);
@@ -132,9 +133,13 @@ function desenha_botao_pad(_x, _y, _b, _alfa = 1)
     if (_b == "dpad")
     {
         // cruz do direcional
-        desenha_rect_alfa(_x + 4, _y - 6, 4, 12, 0xc4cee0, _alfa);
-        desenha_rect_alfa(_x, _y - 2, 12, 4, 0xc4cee0, _alfa);
-        desenha_rect_alfa(_x + 5, _y - 1, 2, 2, 0x10141e, _alfa);
+        desenha_rect_alfa(_x + 3, _y - 7, 6, 14, 0x000000, _alfa);
+        desenha_rect_alfa(_x - 1, _y - 3, 14, 6, 0x000000, _alfa);
+        desenha_rect_alfa(_x + 4, _y - 6, 4, 12, 0x5d6066, _alfa);
+        desenha_rect_alfa(_x, _y - 2, 12, 4, 0x5d6066, _alfa);
+        desenha_rect_alfa(_x + 4, _y - 6, 4, 11, 0xc9cdd3, _alfa);
+        desenha_rect_alfa(_x, _y - 2, 12, 3, 0xc9cdd3, _alfa);
+        desenha_rect_alfa(_x + 5, _y - 1, 2, 2, 0x5d6066, _alfa);
         return 12;
     }
     if (_b == "l")
@@ -148,9 +153,13 @@ function desenha_botao_pad(_x, _y, _b, _alfa = 1)
     // start / select / gatilhos: pílula com o nome
     var nome = nome_pilula_pad(_b);
     var w = largura_texto(nome, 7) + 8;
-    desenha_rect_alfa(_x, _y - 5, w, 10, 0x10141e, 0.9 * _alfa);
-    desenha_rect_alfa(_x, _y - 5, w, 1, 0xc4cee0, 0.5 * _alfa);
-    desenha_texto(nome, _x + w / 2, _y + 0.5, 0xc4cee0, "center", 7);
+    // pílula com relevo (como os botões de ombro/start de verdade)
+    desenha_rect_alfa(_x + 1, _y - 6, w - 2, 12, 0x000000, _alfa);
+    desenha_rect_alfa(_x, _y - 5, w, 10, 0x000000, _alfa);
+    desenha_rect_alfa(_x + 1, _y + 1, w - 2, 3, 0x1b1c20, _alfa);
+    desenha_rect_alfa(_x + 1, _y - 5, w - 2, 6, 0x4a4d54, _alfa);
+    desenha_rect_alfa(_x + 2, _y - 5, w - 4, 1, 0x7a7e86, _alfa);
+    desenha_texto(nome, _x + w / 2, _y - 1.5, 0xf2f5fa, "center", 7);
     return w;
 }
 
@@ -261,7 +270,7 @@ function desenha_botao_mundo(_x, _cy, _b, _alfa = 1)
     draw_set_alpha(_alfa);
     if (_b == "a" || _b == "b" || _b == "x" || _b == "y")
     {
-        var cores_x = {a: 0x4ade80, b: 0xff5a5a, x: 0x58a6ff, y: 0xffd84a};
+        var cores_x = {a: 0x4ade80, b: 0xff5a5a, x: 0x58a6ff, y: 0xd9dee4};
         var cores_p = {a: 0x7ab0ff, b: 0xff6b6b, x: 0xff8fd0, y: 0x5ee0b0};
         var cor = cor_rgb(ps ? cores_p[$ _b] : cores_x[$ _b]);
         var cx = _x + 4;
@@ -328,8 +337,8 @@ function desenha_tecla_mundo(_x, _cy, _s, _alfa = 1)
     // igual às teclas das dicas dos menus: fundo escuro, contorno lilás e letra bege
     // tampinha em pixels (cantos cortados), nas cores dos menus
     draw_set_colour(cor_rgb(0x08060b)); draw_rectangle(_x + 1, y0 + 8, _x + w - 1, y0 + 8, false);      // sombra embaixo
-    draw_set_colour(cor_rgb(0x1a1420)); draw_rectangle(_x + 1, y0, _x + w - 1, y0 + 7, false); draw_rectangle(_x, y0 + 1, _x + w, y0 + 6, false);
-    draw_set_colour(cor_rgb(0x5a4f6e)); draw_rectangle(_x + 1, y0, _x + w - 1, y0, false); draw_rectangle(_x + 1, y0 + 7, _x + w - 1, y0 + 7, false);
+    draw_set_colour(cor_rgb(0x171717)); draw_rectangle(_x + 1, y0, _x + w - 1, y0 + 7, false); draw_rectangle(_x, y0 + 1, _x + w, y0 + 6, false);
+    draw_set_colour(cor_rgb(0x565656)); draw_rectangle(_x + 1, y0, _x + w - 1, y0, false); draw_rectangle(_x + 1, y0 + 7, _x + w - 1, y0 + 7, false);
     draw_rectangle(_x, y0 + 1, _x, y0 + 6, false); draw_rectangle(_x + w, y0 + 1, _x + w, y0 + 6, false);
     draw_set_colour(cor_rgb(COR_SEL));
     draw_set_font(global.fonte);

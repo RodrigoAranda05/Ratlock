@@ -1,8 +1,2 @@
-// sem energia: escurece a sala; com energia: brilho nas lâmpadas
-if (!global.luz_ligada && array_length(global.lampadas) > 0) desenha_rect_alfa(0, 0, room_width, room_height, 0x020510, 0.55);
-gpu_set_blendmode(bm_add);
-if (global.luz_ligada)
-{
-    for (var q = 0; q < array_length(global.lampadas); q++) desenha_brilho(global.lampadas[q].x, global.lampadas[q].y + 6, 70, 0.2);
-}
-gpu_set_blendmode(bm_normal);
+// fase com tocha: o escuro, com a luz em volta das tochas e dos esqueletos com fogo (scr_desenho)
+desenha_escuro();

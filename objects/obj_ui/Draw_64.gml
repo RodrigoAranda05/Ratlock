@@ -2,10 +2,9 @@
 // O layout é 480x272 (VW x VH); a matriz amplia para a janela e o texto sai com a resolução da janela.
 gui_comeca();
 if (global.carregando) { desenha_carregamento(); gui_termina(); exit; }      // abrindo o jogo
-if (cubo_ativo() && instance_exists(obj_player)) cubo_desenha_minicubo();     // fase-cubo: minicubo no canto (gira junto)
 if (room != rm_menu && instance_exists(obj_player)) desenha_hud();
+else if (instance_exists(obj_cela)) with (obj_cela) desenha_hud_cela();
 desenha_menus();
-if (cubo_ativo() && instance_exists(obj_player)) cubo_desenha_inspecao();   // Tab: o cubo inteiro
 if (global.pausa) desenha_pause_menu();
 if (global.config.fps) desenha_fps();            // CONFIGURAÇÕES > Mostrar FPS
 gui_termina();

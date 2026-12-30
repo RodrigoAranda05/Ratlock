@@ -59,7 +59,7 @@ function inicia_globais()
     global.tempo_total = 0;
     global.mortes_fase = 0;
     global.tempo_fase = 0;
-    global.cabos_roidos = 0;
+    global.tochas_apagadas = 0;     // alavancas que o rato puxou na fase (meta "sem puxar a alavanca")
     global.chaves_soltas = 0;
     global.estrelas_fase = [false, false, false];
     global.queijo_fase = -1;
@@ -71,11 +71,13 @@ function inicia_globais()
     global.fase_nova = true;        // true = zera os contadores da fase ao abrir a room
     global.cor_ativa = -1;          // cor dos blocos de cor sólidos (-1 nenhuma)
     global.cor_pendente = -1;
-    global.luz_ligada = true;
+    global.luz_ligada = true;       // (as ventoinhas sempre funcionam: não tem mais energia)
     global.tem_chave = false;
     global.alarme = false;
-    global.relogio_laser = 0;
-    global.energia = true;          // poças eletrificadas
+    global.energia = false;         // (não tem mais eletricidade: poça nunca eletrifica)
+    global.fase_escura = false;     // a luz da fase apagou (alavanca): escura, só ilumina em volta de quem leva fogo
+    global.luzes = [];              // [x, y, raio] das luzes deste quadro (atualiza_luzes)
+    global.clarao_osso = [];        // clarões dos esqueletos desmontando/voltando (desenha_escuro)
     global.agua_lider = noone;      // poça que desenha a água toda (scr_agua)
     global.agua_trechos = [];
     global.agua_fundo = [];
@@ -87,8 +89,11 @@ function inicia_globais()
     global.trans = {fase: "off", t: 0, destino: -1, origem: -1, estado: undefined, tipo: "persiana"};     // transição de tela: off, sai (escurece), espera, entra (clareia)
     global.particulas = [];
     global.caixas = [];
-    global.cabos = [];
-    global.lampadas = [];
+    global.tochas = [];
+    global.alavancas = [];
+    global.fogueiras = [];
+    global.pulos_fase = 0;          // pulos na tentativa atual da cela (meta de pulos)
+    global.escuro_k = 0;            // 0 a 1: a fase escurecendo depois que a luz apagou
     global.barris = [];
     global.dutos = [];
     global.inimigos = [];

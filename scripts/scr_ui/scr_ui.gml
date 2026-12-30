@@ -13,10 +13,10 @@ function celula_mundo(_n)
 
 function moldura(_x, _y, _w, _h)
 {
-    rc(_x - 2, _y - 2, _w + 4, 2, 0xffd84a);
-    rc(_x - 2, _y + _h, _w + 4, 2, 0xffd84a);
-    rc(_x - 2, _y, 2, _h, 0xffd84a);
-    rc(_x + _w, _y, 2, _h, 0xffd84a);
+    rc(_x - 2, _y - 2, _w + 4, 2, 0xd9dee4);
+    rc(_x - 2, _y + _h, _w + 4, 2, 0xd9dee4);
+    rc(_x - 2, _y, 2, _h, 0xd9dee4);
+    rc(_x + _w, _y, 2, _h, 0xd9dee4);
 }
 
 function titulo(_s, _y, _c, _z)
@@ -194,11 +194,11 @@ function desenha_ui()
     if (st == "title")
     {
         rca(0, 0, VW, VH, 0x05080e, 0.72);
-        titulo("RATLOCK", 64, 0xffd84a, 40);
+        titulo("RATLOCK", 64, 0xd9dee4, 40);
         titulo("Fuja da prisão: pegue a chave e abra a porta", 98, 0xa9b4c4, 11);
         var op = ["JOGAR", "MODO DESAFIO"];
         for (var k = 0; k < 2; k++)
-            titulo(((global.mi == k) ? "> " : "  ") + op[k] + ((global.mi == k) ? " <" : "  "), 150 + k * 30, (global.mi == k) ? 0xffd84a : 0xf3efe6, 16);
+            titulo(((global.mi == k) ? "> " : "  ") + op[k] + ((global.mi == k) ? " <" : "  "), 150 + k * 30, (global.mi == k) ? 0xd9dee4 : 0xe3e8ef, 16);
         var extra = "Estrelas: " + string(total_estrelas()) + "/" + string(array_length(global.LV) * 3) + "  ·  Queijos: " + string(total_queijos()) + "/" + string(total_queijos_max());
         if (global.SV.ch_t >= 0) extra += "  ·  Melhor desafio: " + fmt_tempo(global.SV.ch_t) + " (" + string(global.SV.ch_d) + " mortes)";
         titulo(extra, 212, 0xa9b4c4, 10);
@@ -207,7 +207,7 @@ function desenha_ui()
     else if (st == "worlds")
     {
         rca(0, 0, VW, VH, 0x05080e, 0.9);
-        titulo("MUNDOS", 20, 0xffd84a, 18);
+        titulo("MUNDOS", 20, 0xd9dee4, 18);
         for (var k = 0; k < array_length(global.mundos); k++)
         {
             var c = celula_mundo(k), x = c[0], y = c[1];
@@ -216,14 +216,14 @@ function desenha_ui()
             rc(x, y, 214, 66, lock ? 0x10141b : 0x1b2433);
             if (k == global.ws) moldura(x, y, 214, 66);
             tx("MUNDO " + string(k + 1), x + 10, y + 11, lock ? 0x4a5568 : 0x7d8798, "left", 9);
-            tx(lock ? "Bloqueado" : global.mundos[k].n, x + 10, y + 27, lock ? 0x4a5568 : 0xf3efe6, "left", 15);
+            tx(lock ? "Bloqueado" : global.mundos[k].n, x + 10, y + 27, lock ? 0x4a5568 : 0xe3e8ef, "left", 15);
             tx(lock ? "Conclua o mundo anterior" : global.mundos[k].d, x + 10, y + 41, lock ? 0x4a5568 : 0xa9b4c4, "left", 8);
             if (!lock)
             {
                 estrela(x + 16, y + 55, 5, true);
-                tx(string(mundo_estrelas(k)) + "/" + string(array_length(l) * 3), x + 26, y + 55, 0xffd23f, "left", 9);
+                tx(string(mundo_estrelas(k)) + "/" + string(array_length(l) * 3), x + 26, y + 55, 0xd4d9df, "left", 9);
                 icone_queijo(x + 90, y + 55, true);
-                tx(string(mundo_queijos(k)) + "/" + string(mundo_queijos_max(k)), x + 100, y + 55, 0xffd23f, "left", 9);
+                tx(string(mundo_queijos(k)) + "/" + string(mundo_queijos_max(k)), x + 100, y + 55, 0xd4d9df, "left", 9);
             }
         }
         titulo("Enter: abrir  ·  Esc: voltar", 264, 0x7d8798, 9);
@@ -231,7 +231,7 @@ function desenha_ui()
     else if (st == "select")
     {
         rca(0, 0, VW, VH, 0x05080e, 0.9);
-        titulo("MUNDO " + string(global.wsel + 1) + " · " + string_upper(global.mundos[global.wsel].n), 32, 0xffd84a, 18);
+        titulo("MUNDO " + string(global.wsel + 1) + " · " + string_upper(global.mundos[global.wsel].n), 32, 0xd9dee4, 18);
         var l = mundo_fases(global.wsel);
         for (var n = 0; n < array_length(l); n++)
         {
@@ -241,7 +241,7 @@ function desenha_ui()
             var lock = (idx > unl_efetivo());
             rc(x, y, 100, 82, lock ? 0x10141b : 0x1b2433);
             if (n == global.si) moldura(x, y, 100, 82);
-            tx(lock ? "--" : string(idx + 1), x + 50, y + 16, lock ? 0x4a5568 : 0xf3efe6, "center", 16);
+            tx(lock ? "--" : string(idx + 1), x + 50, y + 16, lock ? 0x4a5568 : 0xe3e8ef, "center", 16);
             tx(lock ? "bloqueada" : L.nome, x + 50, y + 38, lock ? 0x4a5568 : 0xa9b4c4, "center", 8);
             var sv = global.SV.stars[idx];
             for (var q = 0; q < 3; q++) estrela(x + 50 - 20 + q * 20, y + 82 - 16, 7, !lock && sv[q] == 1);
@@ -253,7 +253,7 @@ function desenha_ui()
     {
         var L = global.LV[global.lvl];
         rca(0, 0, VW, VH, 0x05080e, 0.68);
-        titulo("SALA CONCLUÍDA!", 52, 0xffd84a, 26);
+        titulo("SALA CONCLUÍDA!", 52, 0xd9dee4, 26);
         titulo(L.nome, 80, 0xa9b4c4, 11);
         if (global.mode == "normal")
         {
@@ -261,38 +261,38 @@ function desenha_ui()
             for (var k = 0; k < 3; k++)
             {
                 estrela(142, 118 + k * 26, 9, global.res[k]);
-                tx(ob[k], 162, 118 + k * 26, global.res[k] ? 0xf3efe6 : 0x7d8798, "left", 12);
+                tx(ob[k], 162, 118 + k * 26, global.res[k] ? 0xe3e8ef : 0x7d8798, "left", 12);
             }
             if (global.cz >= 0)
             {
                 icone_queijo(142, 194, global.cz == 1);
-                tx((global.cz == 1) ? "Queijo coletado!" : "Queijo não coletado", 162, 194, (global.cz == 1) ? 0xffd23f : 0x7d8798, "left", 12);
+                tx((global.cz == 1) ? "Queijo coletado!" : "Queijo não coletado", 162, 194, (global.cz == 1) ? 0xd4d9df : 0x7d8798, "left", 12);
             }
             titulo("Tempo: " + string_format(global.lvTime, 1, 1) + "s  ·  Mortes na sala: " + string(global.lvDeaths), 216, 0xa9b4c4, 10);
-            if (global.cheat) titulo("Cheats ligados: progresso não é salvo", 229, 0xffd84a, 9);
+            if (global.cheat) titulo("Cheats ligados: progresso não é salvo", 229, 0xd9dee4, 9);
             if (global.ct > 0.5)
             {
                 var fim = (global.lvl + 1 >= array_length(global.LV) || global.lvl == global.FIN);
                 titulo("Enter: " + (fim ? "continuar" : "próxima") + "  ·  R: repetir  ·  Esc: salas", 242, 0x7d8798, 10);
             }
         }
-        else titulo("Total: " + fmt_tempo(global.gTime) + "  ·  Mortes: " + string(global.deaths), 130, 0xf3efe6, 14);
+        else titulo("Total: " + fmt_tempo(global.gTime) + "  ·  Mortes: " + string(global.deaths), 130, 0xe3e8ef, 14);
     }
     else if (st == "win")
     {
         rca(0, 0, VW, VH, 0x05080e, 0.86);
-        titulo("VOCÊ ESCAPOU!", 60, 0xffd84a, 30);
+        titulo("VOCÊ ESCAPOU!", 60, 0xd9dee4, 30);
         if (global.mode == "challenge")
         {
-            titulo("Tempo total: " + fmt_tempo(global.gTime), 112, 0xf3efe6, 16);
-            titulo("Mortes: " + string(global.deaths), 138, 0xf3efe6, 14);
+            titulo("Tempo total: " + fmt_tempo(global.gTime), 112, 0xe3e8ef, 16);
+            titulo("Mortes: " + string(global.deaths), 138, 0xe3e8ef, 14);
             if (global.newBest) titulo("NOVO RECORDE!", 166, 0x4ade80, 12);
             else titulo("Recorde: " + ((global.SV.ch_t >= 0) ? fmt_tempo(global.SV.ch_t) + " (" + string(global.SV.ch_d) + " mortes)" : "-"), 166, 0xa9b4c4, 12);
         }
         else
         {
-            titulo("Estrelas: " + string(total_estrelas()) + "/" + string(array_length(global.LV) * 3), 112, 0xf3efe6, 16);
-            titulo("Queijos: " + string(total_queijos()) + "/" + string(total_queijos_max()), 138, 0xffd23f, 14);
+            titulo("Estrelas: " + string(total_estrelas()) + "/" + string(array_length(global.LV) * 3), 112, 0xe3e8ef, 16);
+            titulo("Queijos: " + string(total_queijos()) + "/" + string(total_queijos_max()), 138, 0xd4d9df, 14);
             titulo((global.lvl == global.FIN) ? "Mundo novo desbloqueado: COFRE (lasers e pisos)" : "Tente pegar todas as estrelas e queijos", 166, 0xa9b4c4, 11);
         }
         if (global.ct > 0.8) titulo("Enter: voltar ao menu", 226, 0x7d8798, 10);

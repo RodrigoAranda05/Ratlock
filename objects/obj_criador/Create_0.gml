@@ -1,7 +1,7 @@
 // ===== obj_criador: telas do criador de fases (lista de fases do jogador e editor) =====
 // Persistente, criado pelo obj_game. Só reage quando global.estado é "lista_custom" ou "editor".
-// A fase em edição fica em global.ed = {nome, grade, grades, face, validada, slot}: grades tem a grade de cada
-// face do cubo (-1 = face que não existe) e grade é a da face que está sendo editada (ed.face). As funções de
+// A fase em edição fica em global.ed = {nome, grade, grades, face, validada, slot}. A fase tem uma tela só:
+// grade é a grade dela (grades[0] é a mesma; as outras posições ficam -1 por causa do formato do save). As funções de
 // peças, código e montagem da fase estão em scr_criador. O mouse desenha a fase; o teclado cuida do resto.
 
 if (instance_number(obj_criador) > 1) { instance_destroy(); exit; }
@@ -51,17 +51,12 @@ grade_x = 64;            // grade 22x12 de 16 px (352x192) no meio; colunas de 6
 grade_y = 71;
 paleta_x = 11;      // a paleta fica em cima, em 2 fileiras de 15 casas
 paleta_y = 19;
-// mapinha das faces do cubo (planificação em cruz), embaixo dos botões da esquerda
-faces_x = 2;
-faces_y = 186;
-faces_cel = 15;
-faces_pos = [[1, 1], [2, 1], [3, 1], [0, 1], [1, 0], [1, 2]];     // F D T E S I
 botoes = [
     {texto: "Testar a fase", tecla: "T", acao: "testar", icone: ICO.testar},
     {texto: "Salvar", tecla: "S", acao: "salvar", icone: ICO.salvar},
     {texto: "Copiar o código", tecla: "C", acao: "copiar", icone: ICO.copiar},
     {texto: "Nome da fase", tecla: "N", acao: "nome", icone: ICO.nome},
-    {texto: "Limpar a face", tecla: "X", acao: "limpar", icone: ICO.limpar},
+    {texto: "Limpar a fase", tecla: "X", acao: "limpar", icone: ICO.limpar},
     {texto: "Voltar", tecla: "Esc", acao: "voltar", icone: ICO.voltar}
 ];
 // abas da paleta, na coluna da direita embaixo dos botões
@@ -114,49 +109,6 @@ garante_faces = function()
     if (!variable_struct_exists(ed, "grades")) { ed.grades = [ed.grade, -1, -1, -1, -1, -1]; ed.face = 0; }
     ed.grades[ed.face] = ed.grade;
     ed.decos = decos_da_fase(ed);          // rascunhos antigos ganham as grades de detalhes
-}
-
-// passa a editar a face _n; uma face que ainda não existe é criada (com pedra em volta)
-troca_face = function(_n)
-{
-    garante_faces();
-    var ed = global.ed;
-    if (!is_array(ed.grades[_n]))
-    {
-        ed.grades[_n] = grade_nova();
-        ed.decos[_n] = grade_vazia();
-        ed.validada = false;
-        avisa(trf("Face {0} criada", tr(cubo_faces_base()[_n].nome)));
-    }
-    ed.face = _n;
-    ed.grade = ed.grades[_n];
-    toca_som("snd_botao", 0.35, 1.1);
-}
-
-// tira a face _n da fase (a FRENTE não sai)
-apaga_face = function(_n)
-{
-    garante_faces();
-    var ed = global.ed;
-    if (_n == 0) { avisa("A FRENTE não pode ser apagada"); return; }
-    if (!is_array(ed.grades[_n])) return;
-    if (!pede_confirmacao("face" + string(_n), trf("Botão direito de novo para apagar a face {0}", tr(cubo_faces_base()[_n].nome)))) return;
-    ed.grades[_n] = -1;
-    ed.decos[_n] = -1;
-    ed.validada = false;
-    if (ed.face == _n) { ed.face = 0; ed.grade = ed.grades[0]; }
-    avisa("Face apagada");
-}
-
-face_sob_mouse = function()
-{
-    if (usando_controle()) return -1;
-    for (var f = 0; f < 6; f++)
-    {
-        var fx = faces_x + faces_pos[f][0] * faces_cel, fy = faces_y + faces_pos[f][1] * faces_cel;
-        if (mx >= fx && mx < fx + faces_cel && my >= fy && my < fy + faces_cel) return f;
-    }
-    return -1;
 }
 
 // slot da paleta: 0 = borracha, 1.. = peças (ou detalhes, na aba DETALHES)
@@ -442,12 +394,12 @@ limpar = function()
     if (aba == 1)
     {
         // na aba DETALHES o X tira só os detalhes da face
-        if (!pede_confirmacao("limpar_det", usando_controle() ? "Escolha LIMPAR de novo para tirar os detalhes desta face" : "Aperte X de novo para tirar os detalhes desta face")) return;
+        if (!pede_confirmacao("limpar_det", usando_controle() ? "Escolha LIMPAR de novo para tirar os detalhes desta fase" : "Aperte X de novo para tirar os detalhes desta fase")) return;
         garante_faces();
         global.ed.decos[global.ed.face] = grade_vazia();
         return;
     }
-    if (!pede_confirmacao("limpar", usando_controle() ? "Escolha LIMPAR de novo para limpar esta face" : "Aperte X de novo para limpar esta face")) return;
+    if (!pede_confirmacao("limpar", usando_controle() ? "Escolha LIMPAR de novo para limpar esta fase" : "Aperte X de novo para limpar esta fase")) return;
     garante_faces();
     global.ed.grade = grade_nova();
     global.ed.grades[global.ed.face] = global.ed.grade;
@@ -542,36 +494,6 @@ desenha_lista = function()
     if (sel_item != undefined && sel_item.t == "fase" && usando_controle()) desenha_dicas(262, [["Enter", "jogar"], ["@x", "editar"], ["@y", "apagar"], ["Esc", "voltar"]]);
     else if (sel_item != undefined && sel_item.t == "fase") desenha_dicas(262, [["Enter", "jogar"], ["E", "editar"], ["C", "copiar código"], ["Del", "apagar"], ["Esc", "voltar"]]);
     else desenha_dicas(262, [["Enter", "escolher"], ["Ctrl+V", "colar código"], ["Esc", "voltar"]]);
-}
-
-// mapinha das faces: clique abre (ou cria) a face, botão direito apaga; embaixo, para onde leva cada borda
-desenha_faces = function()
-{
-    garante_faces();
-    var ed = global.ed;
-    var base = cubo_faces_base();
-    var sob = face_sob_mouse();
-    desenha_texto(tr("FACE:") + " " + tr(base[ed.face].nome), 32, faces_y - 8, COR_SEL, "center", 8, 60);
-    for (var f = 0; f < 6; f++)
-    {
-        var fx = faces_x + faces_pos[f][0] * faces_cel, fy = faces_y + faces_pos[f][1] * faces_cel;
-        var existe = is_array(ed.grades[f]);
-        var atual = (f == ed.face);
-        desenha_rect(fx, fy, faces_cel - 1, faces_cel - 1, atual ? COR_SEL : ((f == sob) ? 0x6a5f80 : 0x0e0a13));
-        desenha_rect(fx + 1, fy + 1, faces_cel - 3, faces_cel - 3, existe ? base[f].cor : 0x1a1420);
-        var letra = string_char_at(FACES_LETRAS, f + 1);
-        desenha_texto(existe ? letra : "+", fx + faces_cel / 2 - 1, fy + faces_cel / 2, existe ? 0xffffff : 0x5b6578, "center", 8);
-    }
-    // bordas da face atual: para qual face levam e por onde se entra nela
-    var nomes_b = ["dir", "cima", "esq", "baixo"];
-    var lados = ["direita", "cima", "esquerda", "baixo"];
-    for (var b = 0; b < 4; b++)
-    {
-        var v = criador_vizinho(ed.face, b);
-        var existe = (v[0] >= 0 && is_array(ed.grades[v[0]]));
-        var txt = tr(nomes_b[b]) + ": " + (existe ? tr(base[v[0]].nome) + " (" + tr(lados[v[1]]) + ")" : tr("parede"));
-        desenha_texto(txt, 3, faces_y + 3 * faces_cel + 6 + b * 7, existe ? 0xb9b2cc : 0x5b6578, "left", 6, 58);
-    }
 }
 
 desenha_seta_rolagem_c = function(_x, _y, _dir)
@@ -728,13 +650,7 @@ desenha_editor = function()
                 var esp = qp[1];
                 draw_sprite_ext(spr_plataforma, qp[0], grade_x + i * TL + (esp ? TL : 0), grade_y + j * TL, esp ? -1 : 1, 1, 0, c_white, al_p);
             }
-            else if (k == "cabo")
-            {
-                // os fios aparecem sozinhos: sobem até o teto e descem até o chão
-                for (var jj = j - 1; jj >= 0 && ed.grade[jj][i] < 0; jj--) draw_sprite_ext(spr_fio, 0, grade_x + i * TL, grade_y + jj * TL, 1, 1, 0, c_white, al_p);
-                for (var jj = j + 1; jj < CRIADOR_LIN && ed.grade[jj][i] < 0; jj++) draw_sprite_ext(spr_fio, 0, grade_x + i * TL, grade_y + jj * TL, 1, 1, 0, c_white, al_p);
-                draw_sprite_ext(spr_cabo, 2 + ((c % 8 == 1) ? 7 : 0), grade_x + i * TL, grade_y + j * TL, 1, 1, 0, c_white, al_p);
-            }
+            else if (k == "cabo") draw_sprite_ext(spr_tocha, (c % 8 == 1) ? 4 : floor(current_time / 110) % 4, grade_x + i * TL, grade_y + j * TL, 1, 1, 0, c_white, al_p);
             else if (k == "poca")
             {
                 // água emendada: superfície (linha clara) só onde não tem água em cima; embaixo é corpo cheio
@@ -918,7 +834,6 @@ desenha_editor = function()
         desenha_icone_editor(botoes[n].icone, bx + L / 2, byy + L / 2, bcor);
     }
 
-    desenha_faces();
 
     // abas da paleta (Tab troca): também só ícone
     var asob = aba_sob_mouse();
@@ -946,11 +861,11 @@ desenha_editor = function()
 
     if (usando_controle())
     {
-        if (aba == 1) desenha_dicas(268, [["@a", "pôr"], ["@x", "tirar"], ["@lb", ""], ["@rb", "detalhe"], ["@y", "variante"], ["@lt", ""], ["@rt", "face"], ["@select", "peças"], ["@start", "ações"], ["@b", "sair"]]);
-        else desenha_dicas(268, [["@a", "pôr"], ["@x", "apagar"], ["@lb", ""], ["@rb", "peça"], ["@y", "variante"], ["@lt", ""], ["@rt", "face"], ["@select", "detalhes"], ["@start", "ações"], ["@b", "sair"]]);
+        if (aba == 1) desenha_dicas(268, [["@a", "pôr"], ["@x", "tirar"], ["@lb", ""], ["@rb", "detalhe"], ["@y", "variante"], ["@select", "peças"], ["@start", "ações"], ["@b", "sair"]]);
+        else desenha_dicas(268, [["@a", "pôr"], ["@x", "apagar"], ["@lb", ""], ["@rb", "peça"], ["@y", "variante"], ["@select", "detalhes"], ["@start", "ações"], ["@b", "sair"]]);
     }
-    else if (aba == 1) desenha_texto("DETALHES (só enfeite)  ·  Clique: pôr  ·  Botão direito: tirar  ·  Roda ou Q/E: trocar  ·  X: tirar todos da face  ·  Tab: peças", VW / 2, 268, 0x7cc4ff, "center", 7, VW - 8);
-    else desenha_texto("Clique: pôr  ·  Botão direito: apagar  ·  Roda ou Q/E: trocar peça  ·  R: cor/direção  ·  1-6: face  ·  Tab: detalhes  ·  Esc: voltar", VW / 2, 268, 0x5e5870, "center", 7, VW - 8);
+    else if (aba == 1) desenha_texto("DETALHES (só enfeite)  ·  Clique: pôr  ·  Botão direito: tirar  ·  Roda ou Q/E: trocar  ·  X: tirar todos  ·  Tab: peças", VW / 2, 268, 0x7cc4ff, "center", 7, VW - 8);
+    else desenha_texto("Clique: pôr  ·  Botão direito: apagar  ·  Roda ou Q/E: trocar peça  ·  R: cor/direção  ·  Tab: detalhes  ·  Esc: voltar", VW / 2, 268, 0x5e5870, "center", 7, VW - 8);
 
     // digitando o nome
     if (nomeando)

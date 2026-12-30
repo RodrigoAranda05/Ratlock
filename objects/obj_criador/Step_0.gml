@@ -101,7 +101,7 @@ if (nomeando)
 
 // ----- controle no editor -----
 // direcional/analógico: cursor na grade · A: pôr (segurando pinta) · X: apagar · LB/RB: peça · Y: variante
-// LT/RT: face do cubo · Select: aba peças/detalhes · Start: menu de ações · B: voltar para a lista
+// Select: aba peças/detalhes · Start: menu de ações · B: voltar para a lista
 if (!usando_controle()) pad_menu_aberto = false;
 if (pad_menu_aberto)
 {
@@ -130,8 +130,6 @@ if (global.pad >= 0)
     if (pad_apertou(gp_face4)) { if (aba == 0) gira_variante(); else if (det_sel >= 0) det_sel = proxima_var_det(det_sel); }
     var _tp = pad_apertou(gp_shoulderl) ? -1 : (pad_apertou(gp_shoulderr) ? 1 : 0);
     if (_tp != 0) { if (aba == 0) passo_peca(_tp); else troca_det(_tp); toca_som("snd_botao", 0.25, 1.3); }
-    if (pad_apertou(gp_shoulderlb)) troca_face((ed.face + 5) % 6);
-    if (pad_apertou(gp_shoulderrb)) troca_face((ed.face + 1) % 6);
     // Pintar com o controle só vale para um aperto feito DENTRO do editor: A/✕ (pôr) ou X/□ (apagar) apertado
     // aqui começa a pintar e segue enquanto estiver segurando. Botão que já vinha apertado de outra tela
     // (nova fase, editar, voltar do teste) não faz nada; e nos primeiros 0,3 s depois de abrir o editor, nada pinta.
@@ -165,7 +163,6 @@ else if (keyboard_check_pressed(ord("C"))) copiar_codigo(ed);
 else if (keyboard_check_pressed(ord("X"))) limpar();
 if (keyboard_check_pressed(vk_tab)) troca_aba(1 - aba);                                          // Tab: peças / detalhes
 if (keyboard_check_pressed(ord("R"))) { if (aba == 0) gira_variante(); else if (det_sel >= 0) det_sel = proxima_var_det(det_sel); }
-for (var nf = 0; nf < 6; nf++) if (keyboard_check_pressed(ord(string(nf + 1)))) troca_face(nf);     // 1-6: face do cubo
 var _troca = (keyboard_check_pressed(ord("Q")) || mouse_wheel_up()) ? -1 : ((keyboard_check_pressed(ord("E")) || mouse_wheel_down()) ? 1 : 0);
 if (_troca != 0)
 {
@@ -189,9 +186,7 @@ if (mouse_check_button_pressed(mb_left))
     }
     else if (aba_sob_mouse() >= 0) troca_aba(aba_sob_mouse());
     else if (b >= 0) { pulso_botao[b] = 1; executa_acao(botoes[b].acao); }
-    else if (face_sob_mouse() >= 0) troca_face(face_sob_mouse());
 }
-if (mouse_check_button_pressed(mb_right) && face_sob_mouse() >= 0) apaga_face(face_sob_mouse());
 var cel = celula_sob_mouse();
 if (cel != undefined)
 {

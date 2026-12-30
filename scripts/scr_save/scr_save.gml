@@ -2,7 +2,7 @@
 
 function carrega_save()
 {
-    ini_open("ratlock.ini");
+    ini_open("uncaged_cela.ini");      // progresso das fases da cela (o save das fases antigas ficou em ratlock.ini)
     global.save = {
         liberadas: ini_read_real("geral", "unl", 0),
         desafio_tempo: ini_read_real("geral", "ch_t", -1),
@@ -34,7 +34,7 @@ function carrega_save()
 
 function grava_save()
 {
-    ini_open("ratlock.ini");
+    ini_open("uncaged_cela.ini");      // progresso das fases da cela (o save das fases antigas ficou em ratlock.ini)
     ini_write_real("geral", "unl", global.save.liberadas);
     ini_write_real("geral", "ch_t", global.save.desafio_tempo);
     ini_write_real("geral", "ch_d", global.save.desafio_mortes);
@@ -115,7 +115,7 @@ function carrega_rank()
 {
     global.rank = [];
     global.rank_pos = -1;           // posição da última corrida no ranking (-1 = fora)
-    ini_open("ratlock.ini");
+    ini_open("uncaged_cela.ini");      // progresso das fases da cela (o save das fases antigas ficou em ratlock.ini)
     var n = ini_read_real("rank", "n", 0);
     for (var i = 0; i < n; i++)
     {
@@ -131,7 +131,7 @@ function carrega_rank()
 
 function grava_rank()
 {
-    ini_open("ratlock.ini");
+    ini_open("uncaged_cela.ini");      // progresso das fases da cela (o save das fases antigas ficou em ratlock.ini)
     ini_write_real("rank", "n", array_length(global.rank));
     for (var i = 0; i < array_length(global.rank); i++)
     {
